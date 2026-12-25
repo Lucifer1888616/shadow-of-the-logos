@@ -10,9 +10,9 @@ scripts and screenshots; **no person has played it through yet.** See
 
 ## Play
 
-Unpack the build for your system and run it. The Windows build is unsigned
-(**More info**, then **Run anyway**) and has not been run on Windows.
-From source: open `project.godot` in Godot 4.7 and press F5.
+Install [Godot 4.7](https://godotengine.org/download), open `project.godot` and
+press F5. No ready-made builds are published here. To make your own, see
+[Develop](#develop).
 
 ## Controls
 
