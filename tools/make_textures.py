@@ -126,8 +126,10 @@ def emblem():
 
 def suit(name, base, stripe, trim):
     im = new(32, 32, base); d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 4, 31], fill=stripe); d.rectangle([27, 0, 31, 31], fill=stripe)
-    d.line([5, 0, 5, 31], fill=trim); d.line([26, 0, 26, 31], fill=trim)
+    # The texture wraps with the back of the body at its two edges.
+    d.rectangle([0, 0, 1, 31], fill=stripe); d.rectangle([30, 0, 31, 31], fill=stripe)
+    d.line([2, 0, 2, 31], fill=trim); d.line([29, 0, 29, 31], fill=trim)
+    d.rectangle([7, 0, 9, 31], fill=stripe); d.rectangle([22, 0, 24, 31], fill=stripe)
     for y in (3, 28): d.line([0, y, 31, y], fill=trim)
     save(noise(im, 6), name)
 
