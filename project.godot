@@ -1,0 +1,42 @@
+config_version=5
+
+[application]
+config/name="Pleiadian Wars: Shadow of the Logos"
+config/version="0.1.0"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="PleiadianWarsShadowOfTheLogos"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/max_fps=60
+
+[autoload]
+Game="*res://src/core/game.gd"
+Sfx="*res://src/core/sfx.gd"
+
+[display]
+window/size/viewport_width=1024
+window/size/viewport_height=768
+window/stretch/mode="disabled"
+
+[gui]
+theme/default_font_antialiasing=0
+theme/default_font_hinting=2
+theme/default_font_subpixel_positioning=0
+
+[physics]
+common/physics_ticks_per_second=60
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+
+[shader_globals]
+ps1_jitter={"type": "float", "value": 1.0}
+ps1_affine={"type": "float", "value": 0.75}
+ps1_snap={"type": "vec2", "value": Vector2(256, 192)}
+ps1_fog_color={"type": "color", "value": Color(0.21, 0.17, 0.29, 1)}
+ps1_fog_near={"type": "float", "value": 30.0}
+ps1_fog_far={"type": "float", "value": 105.0}
+ps1_sun={"type": "vec3", "value": Vector3(0.45, 0.75, 0.48)}
+ps1_ambient={"type": "vec3", "value": Vector3(0.5, 0.48, 0.62)}

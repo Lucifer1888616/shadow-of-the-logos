@@ -1,0 +1,46 @@
+# Status
+
+## Built and checked by `tests/run.sh`
+
+- Walking, jumping, dodging; climbing, wall crawl, outer corners, vaulting,
+  wall jump, ceiling crawl; swinging in both modes; zipping onto walls.
+- Punch combo, binding shot, yank, brute armour, takedown, barrier, enemy
+  attacks, death and checkpoint retry.
+- Missions 1-3 reach their ending and every checkpoint loads safely.
+- Iron Jackal's three phases.
+- Time trial, arena, saving, loading, key rebinding.
+- A bot using only buttons: climbs to the relic, crosses the chasm, climbs out
+  of the vaults and up the clock tower.
+
+The mission tests move the player between goals by teleport and defeat enemies
+directly. They prove the scripting, not that the fights are fun or fair.
+
+## Not checked
+
+- No human playtest: feel, camera, difficulty and pacing are unjudged.
+- Frame rate on real hardware. Renders here used software OpenGL.
+- A physical controller. The Windows build on Windows.
+- How the audio sounds. It was generated and never listened to.
+
+## Missing from the brief
+
+- Missions 4-20 and five of the six bosses.
+- Districts: Iron Harbor, Meridian Heights, Subterranean Asterion; Ashfield and
+  Old Dominion are only corners of the downtown map; no building interiors
+  except the vaults.
+- Amphibinoid, Mantid and machine enemy types beyond the drone.
+- Prerendered-style cinematics and a concept art gallery.
+- Protective barriers block all damage but have no shape in the world beyond a
+  cylinder; there are no environmental puzzles beyond breaking machinery.
+- Crowds and moving traffic. Streets are empty of people.
+- Animations are procedural and simple; no character has facial animation.
+- Voice acting. Dialogue is subtitled.
+
+## Known limitations
+
+- Enemies steer straight at the player and can snag on obstacles.
+- Surfaces must be axis-aligned boxes.
+- Swinging can carry you well past a goal.
+- Decorations (cars, lamps) are not merged, so the city makes a few hundred draw
+  calls.
+- The camera can clip close to walls in narrow gaps.

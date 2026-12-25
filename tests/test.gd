@@ -1,0 +1,451 @@
+extends Node
+## godot --headless --path . tests/test.tscn
+## Drives the real game through input actions. Mission runs move the player
+## between goals by teleport, so they prove the scripting, not the platforming.
+
+var main: Node
+var fails := 0
+var checks := 0
+
+func ok(c: bool, what: String) -> void:
+	checks += 1
+	if c:
+		print("  ok   ", what)
+	else:
+		fails += 1
+		print("  FAIL ", what)
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+func tap(a: String, hold := 2) -> void:
+	Input.action_press(a)
+	await frames(hold)
+	Input.action_release(a)
+	await frames(1)
+
+func release() -> void:
+	for a in Game.ACTIONS:
+		Input.action_release(a)
+
+func P() -> Player:
+	return main.level.player
+
+func R() -> Runner:
+	return main.runner
+
+func start(mode: String, i := 0, step := 0) -> void:
+	release()
+	main.play(mode, i, step)
+	await frames(10)
+
+func clear_enemies() -> void:
+	for e in get_tree().get_nodes_in_group("enemy"):
+		e.die()
+
+func _ready() -> void:
+	Engine.max_fps = 0
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Game.SETTINGS_PATH_OVERRIDE = "user://test_settings.cfg"
+	main = load("res://main.tscn").instantiate()
+	add_child(main)
+	await frames(5)
+	for t in [test_models, test_movement, test_walls, test_swing, test_combat, test_traversal, test_missions, test_boss, test_challenges, test_saves]:
+		print("== ", t.get_method())
+		await t.call()
+	print("\n%d checks, %d failures" % [checks, fails])
+	release()
+	get_tree().quit(1 if fails else 0)
+
+func test_models() -> void:
+	var h := Humanoid.new().build("suit", "face_mask", "emblem")
+	var n := h.triangle_count()
+	ok(n >= 300 and n <= 1200, "hero model has %d triangles (300-1200)" % n)
+	h.free()
+
+func test_movement() -> void:
+	await start("trial")
+	P().teleport(Vector3(0, 0.1, 17), 0.0)
+	await frames(30)
+	ok(P().state == Player.S.GROUND, "lands on the street")
+	var a := P().global_position
+	Input.action_press("move_forward")
+	await frames(30)
+	release()
+	ok(a.z - P().global_position.z > 2.5, "walks forward (%.1f m)" % (a.z - P().global_position.z))
+	await frames(20)
+	var y := P().global_position.y
+	await tap("jump")
+	await frames(16)
+	ok(P().global_position.y > y + 1.5, "jumps %.1f m" % (P().global_position.y - y))
+	await frames(60)
+	await tap("dodge")
+	ok(P().state == Player.S.DODGE and P().invuln > 0, "dodge grants invulnerability")
+
+func test_walls() -> void:
+	await start("trial")
+	# Stand south of a building and walk north into it.
+	var roof: Vector3 = main.level.roofs[0]
+	var face_z := roof.z
+	var hit := P().ray(Vector3(roof.x, 2, roof.z + 16), Vector3(roof.x, 2, roof.z))
+	ok(not hit.is_empty(), "found a building face")
+	face_z = hit.position.z
+	P().teleport(Vector3(roof.x, 0.1, face_z + 1.5), 0.0)
+	await frames(20)
+	Input.action_press("move_forward")
+	await tap("jump")
+	await frames(30)
+	ok(P().state == Player.S.WALL, "clings to a wall when jumping into it")
+	var y := P().global_position.y
+	await frames(40)
+	ok(P().global_position.y > y + 2.0, "climbs (%.1f m)" % (P().global_position.y - y))
+	Input.action_press("sprint")
+	y = P().global_position.y
+	await frames(20)
+	ok(P().global_position.y - y > 3.0 or P().state == Player.S.GROUND, "runs up the wall")
+	for i in 400:
+		await get_tree().physics_frame
+		if P().state == Player.S.GROUND:
+			break
+	release()
+	ok(P().state == Player.S.GROUND and P().global_position.y > roof.y - 1.0 and P().stats.has("vault"),
+		"vaults onto the roof (height %.1f, roof %.1f)" % [P().global_position.y, roof.y])
+	# Horizontal movement and wall jump.
+	P().teleport(Vector3(roof.x, 4.0, face_z + 0.6), 0.0)
+	P().attach_wall(Vector3(0, 0, 1), Vector3(roof.x, 4.0, face_z))
+	await frames(5)
+	var x := P().global_position.x
+	Input.action_press("move_right")
+	await frames(30)
+	release()
+	ok(absf(P().global_position.x - x) > 1.5, "crawls sideways")
+	await tap("jump")
+	await frames(10)
+	ok(P().state == Player.S.AIR and P().global_position.z > face_z + 1.0, "wall jumps away")
+	# Outer corner.
+	var side := P().ray(Vector3(roof.x + 16, 4, face_z - 2), Vector3(roof.x, 4, face_z - 2))
+	P().attach_wall(Vector3(0, 0, 1), Vector3(side.position.x - 1.0, 4.0, face_z))
+	P().global_position.y = 5.0
+	P().rig.yaw = 0.0
+	Input.action_press("move_right")
+	await frames(45)
+	release()
+	ok(P().state == Player.S.WALL and P().normal.x > 0.9, "rounds an outer corner (normal %s)" % P().normal)
+	# Ceiling, under the railway deck.
+	P().teleport(Vector3(6, 5.4, 0.0), 0.0)
+	P().attach_ceiling(P().ray(P().global_position, P().global_position + Vector3.UP * 4))
+	await frames(3)
+	x = P().global_position.x
+	Input.action_press("move_right")
+	await frames(30)
+	release()
+	ok(P().state == Player.S.CEILING and P().global_position.x > x + 1.0, "crawls on a ceiling")
+
+func test_swing() -> void:
+	await start("trial")
+	Game.settings.assisted_swing = false
+	P().teleport(Vector3(0, 14.0, 60), 0.0)
+	await frames(2)
+	Input.action_press("swing")
+	await frames(3)
+	ok(P().state == Player.S.SWING, "attaches to real geometry and swings")
+	var anchor := P().anchor
+	ok(not P().ray(anchor + (P().global_position - anchor).normalized() * 0.3, anchor - (P().global_position - anchor).normalized() * 0.3).is_empty(),
+		"anchor is on a surface")
+	var stretch := 0.0
+	var z := P().global_position.z
+	for i in 40:
+		await get_tree().physics_frame
+		if P().state == Player.S.SWING:
+			stretch = maxf(stretch, P().global_position.distance_to(P().anchor) - P().rope)
+	ok(stretch < 1.5, "rope holds its length (stretch %.2f m)" % stretch)
+	ok(z - P().global_position.z > 5.0, "carries forward %.1f m" % (z - P().global_position.z))
+	release()
+	await frames(3)
+	ok(P().state != Player.S.SWING and Vector2(P().velocity.x, P().velocity.z).length() > 5.0, "keeps momentum on release")
+	# Physical mode needs something to hold; assisted does not.
+	P().teleport(Vector3(0, 80, 0), 0.0)
+	await frames(2)
+	P().swing_cool = 0
+	ok(not P().start_swing(), "physical mode refuses empty sky")
+	Game.settings.assisted_swing = true
+	ok(P().start_swing(), "assisted mode swings anyway")
+	P().teleport(Vector3(0, 0.1, 17), 0.0)
+	await frames(10)
+	var roof: Vector3 = main.level.roofs[0]
+	var hit := P().ray(Vector3(roof.x, 8, roof.z + 16), Vector3(roof.x, 8, roof.z))
+	P().teleport(Vector3(roof.x, 0.1, hit.position.z + 9.0), 0.0)
+	await frames(10)
+	ok(P().start_zip(hit.position, hit.normal), "zips toward a surface")
+	await frames(60)
+	ok(P().state == Player.S.WALL, "zip ends clinging to the wall")
+
+func dummy(kind: String, offset := Vector3(0, 0, -1.6)) -> Enemy:
+	var e: Enemy = main.level.enemy(kind, P().global_position + offset)
+	e.facing = offset.normalized()  # back turned
+	return e
+
+func arena() -> void:
+	await start("trial")
+	P().teleport(Vector3(0, 0.1, 17), 0.0)
+	await frames(20)
+	P().facing = Vector3(0, 0, -1)
+
+func test_combat() -> void:
+	await arena()
+	var e := dummy("thug")
+	for i in 14:
+		await tap("light")
+		await frames(14)
+		if not is_instance_valid(e) or e.is_dead():
+			break
+	ok(not is_instance_valid(e) or e.is_dead(), "punch combo defeats a thug")
+	await arena()
+	e = dummy("thug", Vector3(0, 0, -8))
+	await tap("shot")
+	await frames(30)
+	ok(e.is_bound(), "filament shot binds")
+	await tap("yank")
+	await frames(30)
+	ok(e.global_position.distance_to(P().global_position) < 6.5, "yank pulls the enemy in")
+	await arena()
+	e = dummy("brute")
+	var hp := e.hp
+	e.facing = Vector3(0, 0, 1)
+	e.alert()
+	await tap("light")
+	await frames(12)
+	ok(e.hp < hp and e.state != Enemy.E.STAGGER, "brute shrugs off a light blow")
+	await arena()
+	e = dummy("thug")
+	await tap("interact")
+	await frames(3)
+	ok(e.is_dead(), "takedown from behind")
+	await arena()
+	e = dummy("thug")
+	e.facing = Vector3(0, 0, 1)
+	var full := P().hp
+	for i in 200:
+		await get_tree().physics_frame
+		if P().hp < full:
+			break
+	ok(P().hp < full, "enemy attacks and hurts")
+	await arena()
+	full = P().hp
+	await tap("barrier")
+	P().damage(20, P().global_position + Vector3.FORWARD)
+	ok(P().hp == full, "barrier blocks damage")
+	await arena()
+	P().damage(9999, P().global_position + Vector3.FORWARD)
+	for i in 300:
+		await get_tree().process_frame
+		if main.menu.visible:
+			break
+	ok(main.menu.visible and main.menu.title == "FALLEN", "death offers a checkpoint retry")
+
+## No teleports: only buttons, from the first step of mission 1.
+func drive(frames_max: int, done: Callable) -> bool:
+	for i in frames_max:
+		if done.call():
+			return true
+		var p := P()
+		P().rig.yaw = 0.0
+		P().rig.idle_look = 0.0
+		Input.action_press("move_forward")
+		var wall := p.ray(p.global_position, p.global_position + Vector3(0, 0, -1.2))
+		if p.state == Player.S.GROUND and not wall.is_empty() and i % 20 == 0:
+			Input.action_press("jump")
+		else:
+			Input.action_release("jump")
+		await get_tree().physics_frame
+	return done.call()
+
+func test_traversal() -> void:
+	for assisted in [true, false]:
+		Game.settings.assisted_swing = assisted
+		var mode: String = "assisted" if assisted else "physical"
+		await start("mission", 0)
+		var up := await drive(900, func(): return R().step >= 1)
+		release()
+		ok(up, "%s: climbs from the start to the relic dais" % mode)
+		await drive(300, func(): return P().global_position.z < 7.0)
+		release()
+		await frames(10)
+		await tap("interact")
+		await frames(5)
+		ok(R().step == 2 and P().has_filament, "%s: takes the relic" % mode)
+		# Run off the dais and hold swing.
+		var falls := 0
+		var last := P().hp
+		for i in 1200:
+			var p := P()
+			if R().step >= 3:
+				break
+			p.rig.yaw = 0.0
+			p.rig.idle_look = 0.0
+			Input.action_press("move_forward")
+			if p.global_position.z < 5.0 and p.global_position.z > -18.0 and p.state in [Player.S.AIR, Player.S.SWING]:
+				Input.action_press("swing")
+			else:
+				Input.action_release("swing")
+			if p.state == Player.S.GROUND and p.global_position.z < 5.2 and p.global_position.z > 3.5:
+				Input.action_press("jump")
+			else:
+				Input.action_release("jump")
+			if p.hp < last:
+				falls += 1
+			last = p.hp
+			await get_tree().physics_frame
+		release()
+		ok(R().step >= 3, "%s: crosses the chasm (%d falls, at %s)" % [mode, falls, P().global_position.round()])
+	Game.settings.assisted_swing = true
+	# Past the gate, climb the shaft.
+	await start("mission", 0, 6)
+	P().teleport(Vector3(0, 0.1, -46), 0.0)
+	var out := await drive(900, func(): return R().outro)
+	release()
+	ok(out, "climbs through the gate and out of the vaults")
+
+	# Mission 2: the clock tower and the window cleaner.
+	await start("trial")
+	var tower: Vector3 = main.level.points["tower_base"]
+	P().teleport(tower + Vector3(0, 0.1, 9), 0.0)
+	await frames(10)
+	var top := await drive(1500, func(): return P().state == Player.S.GROUND and P().global_position.y > 45.0)
+	release()
+	ok(top, "the clock tower can be climbed (reached %.0f m)" % P().global_position.y)
+	await start("mission", 1, 2)
+	await frames(5)
+	var at: Vector3 = R().civ.global_position
+	var clear := P().ray(at + Vector3(12, 1, 0), at + Vector3(0.1, 1, 0)).is_empty()
+	var wall := P().ray(at + Vector3(0, 1, 0), at + Vector3(-1.5, 1, 0))
+	ok(clear and not wall.is_empty(), "the window cleaner is in the open, against a wall")
+
+func test_missions() -> void:
+	Game.new_progress()
+	for m in Missions.BUILT:
+		await start("mission", m)
+		var guard := 0
+		while not R().over and guard < 400:
+			guard += 1
+			var o: Dictionary = R().obj
+			P().hp = P().max_hp
+			if R().outro:
+				R().advance_dialogue()
+			elif o.type == "reach":
+				P().teleport(R().target + Vector3(0, 0.1, 0))
+				await frames(20)
+			elif o.type == "use":
+				P().teleport(R().target + Vector3(0, 0.1, 0.5))
+				await frames(20)
+				await tap("interact")
+			elif o.type == "stat":
+				P().stats[o.stat] = P().stats.get(o.stat, 0) + o.count
+			elif o.type == "defeat":
+				clear_enemies()
+			elif o.type == "break":
+				for b in get_tree().get_nodes_in_group(R().group):
+					b.hit(999)
+			elif o.type == "rescue":
+				P().teleport(R().civ.global_position + Vector3(0, 0.2, 0))
+			elif o.type == "chase":
+				R().courier.die()
+			elif o.type == "boss":
+				R().boss.die()
+			await frames(3)
+		ok(R().over and R().outro, "mission %d completes (%s)" % [m + 1, Missions.TITLES[m]])
+		for i in 200:
+			await get_tree().process_frame
+			if main.menu.visible:
+				break
+		ok(Game.progress.completed >= m + 1, "mission %d is recorded" % (m + 1))
+	for m in Missions.BUILT:
+		var count: int = Missions.get_mission(m).objectives.size()
+		var bad := []
+		for s in count:
+			await start("mission", m, s)
+			await frames(60)
+			if P().state == Player.S.DEAD or P().global_position.y < -5 or R().step != s:
+				bad.append(s)
+		ok(bad.is_empty(), "mission %d: all %d checkpoints are safe to load %s" % [m + 1, count, bad])
+	await start("mission", 0, 1)
+	ok(not P().has_filament and not P().start_swing(), "no filament before the relic")
+
+func test_boss() -> void:
+	await start("mission", 2, 3)
+	var b := R().boss
+	ok(b != null, "boss spawns")
+	b.aware = true
+	var hp := b.hp
+	b.hit(20, Vector3.ZERO, true)
+	ok(is_equal_approx(hp - b.hp, 4.0), "phase 1 armour takes a fifth")
+	# Stand behind a pillar and let him charge.
+	var a := PI / 8.0
+	var pillar := Vector3(cos(a) * 16.0, 0, sin(a) * 16.0)
+	P().teleport(pillar * 1.3 + Vector3(0, 0.1, 0))
+	b.global_position = pillar * 0.4 + Vector3(0, 0.9, 0)
+	b.mode = "charge_up"
+	b.mode_t = 0.3
+	for i in 200:
+		await get_tree().physics_frame
+		if b.mode == "stunned":
+			break
+	ok(b.mode == "stunned", "charging into a pillar cracks the armour")
+	b.hit(b.hp - b.max_hp * 0.6, Vector3.ZERO, true)
+	await frames(5)
+	ok(b.phase == 2 and b.shield.visible, "phase 2 raises a shield")
+	hp = b.hp
+	b.hit(50, Vector3.ZERO, true)
+	ok(b.hp == hp, "shield blocks damage")
+	for x in b.pylons.duplicate():
+		x.hit(999)
+	await frames(5)
+	ok(not b.shield.visible and b.mode == "stunned", "breaking the pylons drops it")
+	b.hit(b.hp - b.max_hp * 0.3, Vector3.ZERO, true)
+	ok(b.phase == 3, "phase 3 begins")
+	b.stun = 0
+	b.mode = "slam_up"
+	b.mode_t = 1.0
+	b.bind()
+	ok(b.mode == "stunned", "binding interrupts the overload")
+	b.hit(9999, Vector3.ZERO, true)
+	await frames(10)
+	ok(b.is_dead() and R().step == 4, "defeating him ends the mission")
+
+func test_challenges() -> void:
+	await start("trial")
+	for i in R().trial_points.size():
+		P().teleport(R().trial_points[i])
+		await frames(8)
+	ok(R().over and R().clock < Runner.TRIAL_TARGET, "time trial finishes")
+	await start("arena")
+	await frames(10)
+	clear_enemies()
+	await frames(10)
+	ok(R().wave >= 2, "arena sends a second wave")
+
+func test_saves() -> void:
+	Game.slot = 2
+	var keep := Game.slot_summary(2)
+	var had := FileAccess.file_exists(Game.slot_path(2))
+	var raw := FileAccess.get_file_as_string(Game.slot_path(2)) if had else ""
+	Game.new_progress(2)
+	Game.progress.completed = 2
+	Game.progress.scrolls = ["c1", "u0"]
+	Game.progress.checkpoint = 3
+	ok(Game.save_game(), "saves")
+	Game.new_progress()
+	ok(Game.load_game(2) and Game.progress.completed == 2 and Game.progress.checkpoint == 3 and Game.progress.difficulty == 2 and Game.progress.scrolls.size() == 2, "loads what was saved")
+	if had:
+		FileAccess.open(Game.slot_path(2), FileAccess.WRITE).store_string(raw)
+	else:
+		DirAccess.remove_absolute(Game.slot_path(2))
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_P
+	Game.rebind("jump", ev)
+	ok(Game.binding_name("jump") == "P", "rebinds a key")
+	InputMap.action_erase_events("jump")
+	Game.load_settings()
+	ok(Game.binding_name("jump") == "P", "binding survives reload")
+	DirAccess.remove_absolute(Game.SETTINGS_PATH_OVERRIDE)

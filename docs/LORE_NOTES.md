@@ -1,0 +1,24 @@
+# Canon notes
+
+Sources consulted: *The Pleiadian Wars: The Black Cube of Mars*, Volumes 1-3
+(searched by term and read in selected passages, **not** cover to cover), and the
+`CANON_REGISTRY.md` and `MIN_HAPI_THEOLOGY.md` of the `pleiadian-wars` game
+repository. The Monad-Logos Framework volumes themselves were not available.
+
+## Where the brief and the books differ
+
+| Point | Books | This game |
+| --- | --- | --- |
+| Black Cube | Of Mars, beneath Olympus Mons | The Saturnian Covenant's engine under New Asterion is built to call to it |
+| AION-7 | An independent intelligence devoted to historical verification | Planned boss is its body seized by the Covenant, freed on defeat (not built) |
+| Voss | Elyra Voss, a Commonwealth operative | Dr. Elias Voss keeps the brief's name; no relation is stated |
+| Moshe Reed | The author's name | A character, as in the earlier games |
+
+## New, not found in the books
+
+New Asterion and its districts, the Noetic Filament, the Iron Jackal, Commander
+Vael Orion, Commissioner Ward, the Obsidian Syndicate, the Saturnian Covenant,
+all dialogue and every scroll. Treat all of it as proposed until you approve it.
+
+Story text adapts the books, which the other game licenses as CC BY-SA 4.0
+(credit: the Logos). No licence has been chosen for this project's code.

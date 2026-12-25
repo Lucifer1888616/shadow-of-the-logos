@@ -1,0 +1,327 @@
+class_name Runner
+extends Node
+## Runs one mission (or a challenge) inside a level.
+
+signal finished(success: bool)
+
+var level: Level
+var mode := "mission"  # mission, trial, arena
+var index := 0
+var data: Dictionary
+var step := 0
+var obj: Dictionary = {}
+var dialogue: Array = []
+var line_t := 0.0
+var marker: Node3D
+var target := Vector3.INF
+var timer := -1.0
+var clock := 0.0
+var group := ""
+var civ: Civilian
+var courier: Node3D
+var boss: Jackal
+var stat_base := 0
+var over := false
+var fail_reason := ""
+var outro := false
+var trial_points: Array = []
+var trial_i := 0
+var wave := 0
+const TRIAL_TARGET := 75.0
+
+func start(from_step := 0) -> void:
+	level.runner = self
+	level.player.died.connect(func(): _fail("Moshe has fallen"))
+	marker = Node3D.new()
+	level.add_child(marker)
+	for y in [0.0, 1.4]:
+		MeshKit.inst(MeshKit.prism(Vector2(0.02, 0.02), Vector2(0.45, 0.45), 0.7, 4, false),
+			Mats.color(Color(1.0, 0.8, 0.2), 1.0), Vector3(0, 2.0 + y * 0.5, 0), marker)
+	marker.visible = false
+	match mode:
+		"mission":
+			data = Missions.get_mission(index)
+			level.player.has_filament = data.filament
+			step = from_step
+			_begin_step()
+		"trial":
+			for i in [1, 4, 9, 13, 18, 22, 27, 31]:
+				trial_points.append(level.roofs[i % level.roofs.size()] + Vector3(0, 0.1, 0))
+			say([["Master Sean", "Eight markers across the roofs. Beat seventy-five seconds and the Pleiadians will lend you armour."]])
+			_set_target(trial_points[0])
+		"arena":
+			_next_wave()
+
+func resolve(v: Variant) -> Vector3:
+	if v is Vector3:
+		return v
+	var s: String = v
+	if s.begins_with("roof:"):
+		return level.roofs[int(s.substr(5)) % level.roofs.size()]
+	return level.points[s]
+
+## Where to put the player when starting at objective i.
+func checkpoint_pos(i: int) -> Vector3:
+	for k in range(i, -1, -1):
+		var o: Dictionary = data.objectives[k]
+		if o.has("cp"):
+			return resolve(o.cp)
+		# Otherwise, where the previous objective was.
+		if k < i and o.has("at"):
+			return resolve(o.at) + Vector3(0, 0.1, 0)
+	return level.spawn
+
+func say(lines: Array) -> void:
+	dialogue.append_array(lines)
+	if line_t <= 0.0 and not dialogue.is_empty():
+		_line_start()
+
+func _line_start() -> void:
+	line_t = 2.2 + dialogue[0][1].length() * 0.045
+	Sfx.play("blip")
+
+func current_line() -> Array:
+	return dialogue[0] if not dialogue.is_empty() else []
+
+func advance_dialogue() -> void:
+	if dialogue.is_empty():
+		return
+	dialogue.pop_front()
+	line_t = 0.0
+	if not dialogue.is_empty():
+		_line_start()
+
+func _set_target(p: Vector3) -> void:
+	target = p
+	marker.visible = p != Vector3.INF
+	if marker.visible:
+		marker.global_position = p
+
+func objective_text() -> String:
+	match mode:
+		"trial":
+			return "Time trial: marker %d/%d" % [mini(trial_i + 1, trial_points.size()), trial_points.size()]
+		"arena":
+			return "Arena: wave %d" % wave
+	if obj.is_empty():
+		return ""
+	var t: String = obj.text
+	if obj.type == "stat":
+		t += "  %d/%d" % [mini(obj.count, level.player.stats.get(obj.stat, 0) - stat_base), obj.count]
+	elif obj.type == "defeat" or obj.type == "break":
+		t += "  (%d left)" % get_tree().get_nodes_in_group(group).size()
+	return t
+
+func _begin_step() -> void:
+	_set_target(Vector3.INF)
+	timer = -1.0
+	if step >= data.objectives.size():
+		obj = {}
+		outro = true
+		dialogue.clear()
+		line_t = 0.0
+		say(data.outro)
+		return
+	obj = data.objectives[step]
+	group = "step%d" % step
+	var p := level.player
+	if obj.get("grant", false):
+		p.has_filament = true
+	say(obj.get("say", []))
+	match obj.type:
+		"reach":
+			_set_target(resolve(obj.at))
+		"use":
+			_set_target(resolve(obj.at))
+			var pk := Pickup.new()
+			pk.kind = obj.prop
+			pk.position = resolve(obj.at) + Vector3(0, 0.8, 0)
+			pk.name = "UseProp"
+			level.add_child(pk)
+		"stat":
+			stat_base = p.stats.get(obj.stat, 0)
+		"defeat", "break":
+			var base := resolve(obj.at) if obj.has("at") else Vector3.ZERO
+			for s in obj.get("spawns", []):
+				var e := level.enemy(s[0], base + s[1] + Vector3(0, 0.9, 0), group if obj.type == "defeat" else "guards")
+				e.facing = (p.global_position - e.position).slide(Vector3.UP).normalized() * (-1.0 if step == 3 and index == 0 else 1.0)
+			for t in obj.get("targets", []):
+				var b := Breakable.new()
+				b.position = base + t[0]
+				b.size = t[1]
+				b.add_to_group(group)
+				level.add_child(b)
+				_solid(b)
+			if obj.has("at"):
+				_set_target(base)
+		"rescue":
+			civ = Civilian.new()
+			civ.level = level
+			civ.time_left = obj.time
+			# Just outside the outermost east face of that building.
+			var level_of := resolve(obj.at) + Vector3(0, obj.drop, 0)
+			var wall := p.ray(level_of + Vector3(16, 0, 0), level_of - Vector3(8, 0, 0))
+			civ.position = (wall.position if wall else level_of) + Vector3(0.7, 0, 0)
+			level.add_child(civ)
+			# A ledge to hold on to.
+			var ledge := civ.position + Vector3(0, -0.2, 0)
+			level.deco(Vector3(2.4, 0.3, 1.6), ledge, Mats.get_mat("metal"))
+			civ.saved.connect(func(): _advance())
+			civ.lost.connect(func(): _fail("The window cleaner fell"))
+			_set_target(civ.position)
+		"chase":
+			courier = Node3D.new()
+			var e := level.enemy("drone", resolve(obj.from) + Vector3(0, 3, 0), group)
+			e.set_physics_process(false)
+			courier = e
+			timer = courier.position.distance_to(resolve(obj.to) + Vector3(0, 6, 0)) / obj.speed + 8.0
+		"boss":
+			boss = level.enemy("jackal", resolve(obj.at) + Vector3(0, 0.9, -6), group) as Jackal
+			boss.phase_changed.connect(_boss_phase)
+			Sfx.music("music_boss")
+
+## Breakables that are doors or pylons must also block movement.
+func _solid(b: Breakable) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = b.size
+	cs.shape = shape
+	body.add_child(cs)
+	b.add_child(body)
+
+func _boss_phase(n: int) -> void:
+	if n == 2:
+		say([["Iron Jackal", "Enough. Shield up."], ["Master Sean", "Three pylons just lit around him. Break them."]])
+		for off in [Vector3(-12, 1.2, 0), Vector3(12, 1.2, 0), Vector3(0, 1.2, 12)]:
+			var b := Breakable.new()
+			b.position = off
+			b.size = Vector3(0.9, 2.4, 0.9)
+			level.add_child(b)
+			boss.pylons.append(b)
+		level.health(Vector3(0, 0.8, -12))
+	elif n == 3:
+		say([["Iron Jackal", "Suit's running hot. Good!"], ["Moshe", "Jump the shockwaves. Bind him while he winds up."]])
+		level.health(Vector3(-10, 0.8, 8))
+
+func _advance() -> void:
+	if over:
+		return
+	Sfx.play("select")
+	step += 1
+	Game.progress.mission = index
+	Game.progress.checkpoint = step if step < data.objectives.size() else 0
+	Game.save_game()
+	_begin_step()
+
+func _fail(reason: String) -> void:
+	if over:
+		return
+	over = true
+	fail_reason = reason
+	finished.emit(false)
+
+func _win() -> void:
+	over = true
+	finished.emit(true)
+
+func _next_wave() -> void:
+	wave += 1
+	var kinds := ["thug", "thug", "gunner", "brute", "drone"]
+	for i in mini(2 + wave, 8):
+		var a := TAU * i / mini(2 + wave, 8)
+		var k: String = kinds[(i + wave) % kinds.size()] if wave > 1 else "thug"
+		var e := level.enemy(k, Vector3(cos(a) * 11.0, 0.9 if k != "drone" else 4.0, sin(a) * 11.0), "wave")
+		e.call_deferred("alert")
+
+func _process(delta: float) -> void:
+	if line_t > 0.0:
+		line_t -= delta
+		if line_t <= 0.0:
+			advance_dialogue()
+	if over or level.player == null:
+		return
+	var p := level.player
+	if marker.visible:
+		marker.rotate_y(delta * 3.0)
+	if outro:
+		if dialogue.is_empty():
+			_win()
+		return
+	match mode:
+		"trial":
+			clock += delta
+			if p.global_position.distance_to(trial_points[trial_i] + Vector3(0, 1, 0)) < 4.5:
+				trial_i += 1
+				Sfx.play("pickup")
+				if trial_i >= trial_points.size():
+					_win()
+				else:
+					_set_target(trial_points[trial_i])
+			return
+		"arena":
+			if get_tree().get_nodes_in_group("wave").is_empty():
+				Game.progress.arena_best = maxi(Game.progress.arena_best, wave)
+				p.hp = minf(p.max_hp, p.hp + 25.0)
+				_next_wave()
+			return
+	if obj.is_empty():
+		return
+	match obj.type:
+		"reach":
+			var d := p.global_position - target
+			if obj.has("beyond"):
+				# Landing anywhere on the far side counts.
+				if p.global_position.z < obj.beyond and p.state in [Player.S.GROUND, Player.S.ACT, Player.S.WALL]:
+					_advance()
+			elif Vector2(d.x, d.z).length() < obj.radius and d.y > -0.2 and d.y < 9.0 and p.state in [Player.S.GROUND, Player.S.ACT]:
+				_advance()
+		"use":
+			if p.global_position.distance_to(target + Vector3(0, 0.9, 0)) < 2.4:
+				p.prompt = "[%s] Touch the relic" % Game.binding_name("interact")
+				if p.pressed("interact"):
+					p.prompt = ""
+					var prop := level.get_node_or_null("UseProp")
+					if prop:
+						Fx.burst(level, prop.global_position, Color(0.3, 1.0, 0.8), 40, 7.0, 0.25, 1.0, 0.0)
+						prop.queue_free()
+					Sfx.play("alien")
+					_advance()
+			else:
+				p.prompt = ""
+		"stat":
+			if p.stats.get(obj.stat, 0) - stat_base >= obj.count:
+				_advance()
+		"defeat", "break":
+			var left := get_tree().get_nodes_in_group(group)
+			if left.is_empty():
+				_advance()
+			elif not obj.has("at") and obj.type == "break":
+				_set_target((left[0] as Node3D).global_position + Vector3(0, 0.5, 0))
+			elif left.size() == 1:
+				_set_target((left[0] as Node3D).global_position)
+		"rescue":
+			if is_instance_valid(civ):
+				timer = maxf(0.0, civ.time_left)
+				_set_target(civ.global_position)
+		"chase":
+			if not is_instance_valid(courier) or (courier as Enemy).is_dead():
+				_advance()
+				return
+			var goal := resolve(obj.to) + Vector3(0, 6, 0)
+			var e := courier as Enemy
+			if e.state != Enemy.E.BOUND:
+				e.global_position = e.global_position.move_toward(goal, obj.speed * delta)
+			e.strand.visible = e.state == Enemy.E.BOUND
+			if e.state == Enemy.E.BOUND:
+				e.timer -= delta
+				if e.timer <= 0.0:
+					e.state = Enemy.E.IDLE
+			timer -= delta
+			_set_target(e.global_position)
+			if timer <= 0.0:
+				_fail("The courier escaped")
+		"boss":
+			if not is_instance_valid(boss) or boss.is_dead():
+				Sfx.music(level.music)
+				_advance()

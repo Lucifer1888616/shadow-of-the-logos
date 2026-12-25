@@ -1,0 +1,979 @@
+class_name Player
+extends CharacterBody3D
+## Moshe Reed. The body origin is at the middle of the capsule.
+
+enum S { GROUND, AIR, SWING, WALL, CEILING, ZIP, ACT, DODGE, HURT, DEAD }
+
+signal died
+signal message(text: String)
+
+const HALF := 0.85
+const RADIUS := 0.34
+const GRAVITY := 22.0
+const RUN := 8.5
+const SPRINT := 12.5
+const JUMP := 10.5
+
+var level: Level
+var model: Humanoid
+var rig: CameraRig
+var strand := Fx.Strand.new()
+var strand2 := Fx.Strand.new()
+var shadow: MeshInstance3D
+var barrier: MeshInstance3D
+
+var state: int = S.AIR
+var hp := 100.0
+var max_hp := 100.0
+var energy := 100.0
+var facing := Vector3(0, 0, -1)
+var normal := Vector3.UP
+var anchor := Vector3.ZERO
+var rope := 0.0
+var swing_hand := false
+var zip_to := Vector3.ZERO
+var zip_normal := Vector3.UP
+var zip_time := 0.0
+var lock_target: Enemy
+var coyote := 0.0
+var invuln := 0.0
+var barrier_t := 0.0
+var danger := 0.0
+var swing_cool := 0.0
+var cling_cool := 0.0
+var act := ""
+var act_t := 0.0
+var act_len := 0.0
+var act_hit_at := 0.0
+var act_done := false
+var combo := 0
+var combo_t := 0.0
+var queued := ""
+var counter_t := 0.0
+var step_t := 0.0
+var controls_enabled := true
+## False until the relic is touched in mission 1.
+var has_filament := true
+var strand_t := 0.0
+var strand_end := Vector3.ZERO
+var prompt := ""
+## Counts of moves performed, used by tutorial objectives and tests.
+var stats := {}
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1
+	floor_snap_length = 0.3
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = RADIUS
+	cap.height = HALF * 2.0
+	shape.shape = cap
+	add_child(shape)
+	set_costume(Game.progress.costume)
+	add_child(strand)
+	add_child(strand2)
+	var q := QuadMesh.new()
+	q.size = Vector2(0.8, 0.8)
+	q.orientation = PlaneMesh.FACE_Y
+	shadow = MeshKit.inst(q, Mats.get_mat("white", false, Color(0, 0, 0, 0.55)), Vector3.ZERO, self)
+	shadow.top_level = true
+	barrier = MeshKit.inst(MeshKit.prism(Vector2(1.1, 1.1), Vector2(1.1, 1.1), 2.1, 8, false),
+		Mats.get_mat("white", false, Color(0.03, 0.12, 0.09, 0.45)), Vector3(0, 1.1, 0), self)
+	barrier.visible = false
+
+func set_costume(id: String) -> void:
+	if model:
+		model.queue_free()
+	var face := "face_mask"
+	var suit_id := id
+	if id == "unmasked":
+		face = "face_bare"
+		suit_id = "suit"
+	elif id in ["suit_classic", "suit_obsidian"]:
+		face = "face_hood"
+	var glove := Color(0.08, 0.3, 0.22)
+	if id == "suit_kemetic":
+		glove = Color(0.8, 0.6, 0.2)
+	elif id == "suit_obsidian":
+		glove = Color(0.12, 0.06, 0.18)
+	model = Humanoid.new().build(suit_id, face, "emblem", Color(0.72, 0.53, 0.4), 1.06, glove)
+	model.position.y = -HALF
+	model.brighten(1.0 if id == "suit_kemetic" else 1.3)
+	add_child(model)
+
+func toast(text: String) -> void:
+	message.emit(text)
+
+func note(what: String) -> void:
+	stats[what] = stats.get(what, 0) + 1
+
+func ray(from: Vector3, to: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+func teleport(pos: Vector3, yaw := 0.0) -> void:
+	global_position = pos + Vector3(0, HALF, 0)
+	velocity = Vector3.ZERO
+	state = S.AIR
+	normal = Vector3.UP
+	facing = Vector3(-sin(yaw), 0, -cos(yaw))
+	lock_target = null
+	if rig:
+		rig.yaw = yaw
+		rig.pitch = -0.25
+		rig.snap()
+
+# --- input helpers ------------------------------------------------------------
+
+func wish() -> Vector3:
+	if not controls_enabled:
+		return Vector3.ZERO
+	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var f := rig.forward()
+	var r := Vector3(-f.z, 0, f.x)
+	return (r * v.x - f * v.y).limit_length(1.0)
+
+func pressed(a: String) -> bool:
+	return controls_enabled and Input.is_action_just_pressed(a)
+
+func held(a: String) -> bool:
+	return controls_enabled and Input.is_action_pressed(a)
+
+# --- main loop ----------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	invuln = maxf(0.0, invuln - delta)
+	coyote = maxf(0.0, coyote - delta)
+	combo_t = maxf(0.0, combo_t - delta)
+	counter_t = maxf(0.0, counter_t - delta)
+	swing_cool = maxf(0.0, swing_cool - delta)
+	cling_cool = maxf(0.0, cling_cool - delta)
+	strand_t = maxf(0.0, strand_t - delta)
+	if combo_t <= 0.0:
+		combo = 0
+	energy = minf(100.0, energy + delta * (16.0 if state in [S.GROUND, S.WALL, S.CEILING] else 7.0))
+	if barrier_t > 0.0:
+		barrier_t -= delta
+		barrier.visible = true
+		barrier.rotate_y(delta * 5.0)
+	else:
+		barrier.visible = false
+	if state != S.DEAD:
+		_common_actions()
+	match state:
+		S.GROUND: _ground(delta)
+		S.AIR: _air(delta)
+		S.SWING: _swing(delta)
+		S.WALL: _wall(delta)
+		S.CEILING: _ceiling(delta)
+		S.ZIP: _zip(delta)
+		S.ACT: _act(delta)
+		S.DODGE: _dodge(delta)
+		S.HURT: _hurt(delta)
+		S.DEAD:
+			velocity.y -= GRAVITY * delta
+			velocity.x *= 0.9
+			velocity.z *= 0.9
+			move_and_slide()
+	if global_position.y < level.kill_y and state != S.DEAD:
+		level.fell(self)
+	_visuals(delta)
+
+func _common_actions() -> void:
+	if is_instance_valid(lock_target) and (lock_target.is_dead() or lock_target.global_position.distance_to(global_position) > 30.0):
+		lock_target = null
+	if pressed("lock"):
+		lock_target = null if is_instance_valid(lock_target) else nearest_enemy(25.0, rig.aim_dir(), 0.2)
+	if state in [S.HURT, S.DODGE]:
+		return
+	if pressed("shot"):
+		shoot()
+	if pressed("yank"):
+		yank()
+	if pressed("zip"):
+		start_zip()
+	if pressed("barrier") and has_filament and energy >= 35.0 and barrier_t <= 0.0:
+		energy -= 35.0
+		barrier_t = 3.0
+		Sfx.play("web", 0.6)
+		note("barrier")
+	if pressed("dodge"):
+		if state in [S.WALL, S.CEILING]:
+			state = S.AIR
+			cling_cool = 0.35
+			velocity = normal * 3.0
+		elif state in [S.GROUND, S.ACT, S.AIR]:
+			start_dodge()
+
+func _ground(delta: float) -> void:
+	var w := wish()
+	var top := SPRINT if held("sprint") else RUN
+	velocity.x = move_toward(velocity.x, w.x * top, 70.0 * delta)
+	velocity.z = move_toward(velocity.z, w.z * top, 70.0 * delta)
+	velocity.y = -1.0
+	if w.length() > 0.1:
+		facing = w.normalized()
+	move_and_slide()
+	if is_on_floor():
+		coyote = 0.12
+	elif coyote <= 0.0:
+		state = S.AIR
+		velocity.y = 0.0
+	if pressed("jump"):
+		jump()
+	elif pressed("light"):
+		attack("light")
+	elif pressed("heavy"):
+		attack("heavy")
+	elif pressed("interact"):
+		interact()
+	elif pressed("swing"):
+		# A hop straight into a swing.
+		velocity.y = JUMP
+		state = S.AIR
+		coyote = 0.0
+		if not start_swing():
+			note("jump")
+	elif is_on_wall() and w.length() > 0.4 and held("sprint"):
+		try_cling(w)
+
+func jump() -> void:
+	velocity.y = JUMP * (1.25 if held("sprint") else 1.0)
+	coyote = 0.0
+	state = S.AIR
+	Sfx.play("jump")
+	note("jump")
+
+func _air(delta: float) -> void:
+	var w := wish()
+	var hv := Vector3(velocity.x, 0, velocity.z)
+	var cap := maxf(hv.length(), RUN * 1.15)
+	hv = (hv + w * 26.0 * delta).limit_length(cap)
+	velocity.x = hv.x
+	velocity.z = hv.z
+	velocity.y = maxf(velocity.y - GRAVITY * delta, -16.0 if held("jump") else -34.0)
+	if w.length() > 0.1:
+		facing = w.normalized()
+	var fall := velocity.y
+	move_and_slide()
+	if is_on_floor():
+		if fall < -12.0:
+			Sfx.play("land")
+			Fx.burst(level, global_position + Vector3(0, -HALF, 0), Color(0.6, 0.55, 0.5), 8, 2.5)
+		state = S.GROUND
+		return
+	if pressed("jump") and coyote > 0.0:
+		jump()
+	elif pressed("swing") or (held("swing") and velocity.y < 1.0 and swing_cool <= 0.0):
+		start_swing()
+	elif pressed("light"):
+		attack("air")
+	elif pressed("heavy"):
+		attack("slam")
+	elif pressed("interact"):
+		interact()
+	elif cling_cool <= 0.0:
+		if w.length() > 0.3 and try_cling(w):
+			return
+		if is_on_ceiling() and held("jump"):
+			var up := ray(global_position, global_position + Vector3.UP * (HALF + 0.4))
+			if up:
+				attach_ceiling(up)
+
+# --- walls and ceilings ---------------------------------------------------------
+
+func try_cling(dir: Vector3) -> bool:
+	var d := dir.normalized()
+	var hit := ray(global_position, global_position + d * (RADIUS + 0.45))
+	if not hit or absf(hit.normal.y) > 0.3 or d.dot(-hit.normal) < 0.5:
+		return false
+	attach_wall(hit.normal, hit.position)
+	return true
+
+func attach_wall(n: Vector3, at: Vector3) -> void:
+	normal = Vector3(n.x, 0, n.z).normalized()
+	state = S.WALL
+	velocity = Vector3.ZERO
+	global_position = Vector3(at.x, global_position.y, at.z) + normal * (RADIUS + 0.04)
+	note("wall")
+
+func attach_ceiling(hit: Dictionary) -> void:
+	normal = Vector3.DOWN
+	state = S.CEILING
+	velocity = Vector3.ZERO
+	global_position.y = hit.position.y - HALF - 0.02
+	note("ceiling")
+
+func _wall(delta: float) -> void:
+	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if controls_enabled else Vector2.ZERO
+	var up := Vector3.UP
+	var right := up.cross(normal)
+	# Keep left and right matching what the camera sees.
+	if right.dot(rig.cam.global_transform.basis.x) < -0.3:
+		right = -right
+	var run := held("sprint")
+	var spd := 13.0 if run else 5.0
+	var move := (up * -v.y + right * v.x).limit_length(1.0)
+	if run:
+		note("wallrun")
+	velocity = move * spd - normal * 1.0
+	if pressed("jump"):
+		if v.y < -0.4 and not run:
+			# Rapid ascent: a burst up the wall.
+			global_position.y += 0.1
+			velocity = Vector3.ZERO
+			act_ascend()
+		else:
+			velocity = normal * 9.0 + up * 9.0 + right * v.x * 5.0
+			facing = normal
+			state = S.AIR
+			cling_cool = 0.3
+			note("walljump")
+			Sfx.play("jump")
+		return
+	if held("swing") and pressed("swing"):
+		velocity = normal * 8.0 + up * 6.0
+		state = S.AIR
+		cling_cool = 0.4
+		start_swing()
+		return
+	if pressed("light"):
+		velocity = normal * 7.0 + up * 2.0
+		facing = normal
+		state = S.AIR
+		cling_cool = 0.4
+		attack("air")
+		return
+	var chest := global_position
+	# Inner corner or overhang ahead.
+	if move.length() > 0.2:
+		var m := move.normalized()
+		var reach := HALF if absf(m.y) > 0.7 else RADIUS
+		var ahead := ray(chest, chest + m * (reach + 0.25))
+		if ahead:
+			if ahead.normal.y < -0.7:
+				attach_ceiling(ahead)
+				return
+			if absf(ahead.normal.y) < 0.3:
+				attach_wall(ahead.normal, ahead.position)
+				return
+	move_and_slide()
+	if is_on_floor() and v.y > 0.3:
+		state = S.GROUND
+		facing = -normal
+		return
+	var hit := ray(global_position, global_position - normal * 1.0)
+	if hit and absf(hit.normal.y) < 0.3:
+		global_position += normal * (RADIUS + 0.04 - (global_position - hit.position).dot(normal))
+		# Ledge: nothing at head height while climbing.
+		if move.y > 0.3 and not ray(global_position + up * 0.7, global_position + up * 0.7 - normal * 1.0):
+			if vault():
+				return
+	else:
+		if move.y > 0.1 and vault():
+			return
+		# Outer corner: look back for the adjoining face.
+		if move.length() > 0.2:
+			var m := move.normalized()
+			var from := global_position - normal * 0.8 + m * 0.2
+			var side := ray(from, from - m * 1.4)
+			if side and absf(side.normal.y) < 0.3:
+				attach_wall(side.normal, side.position)
+				return
+		state = S.AIR
+		velocity = move * spd
+		cling_cool = 0.2
+
+func act_ascend() -> void:
+	note("ascend")
+	Sfx.play("jump", 1.2)
+	var target := global_position + Vector3(0, 4.0, 0)
+	var over := ray(global_position, target + Vector3(0, HALF, 0))
+	if over:
+		target.y = over.position.y - HALF - 0.05
+	while global_position.y < target.y - 0.05:
+		if not ray(global_position + Vector3(0, 0.7, 0), global_position + Vector3(0, 0.7, 0) - normal):
+			break
+		global_position.y = minf(target.y, global_position.y + 0.4)
+
+func vault() -> bool:
+	var probe := global_position - normal * (RADIUS + 0.45) + Vector3(0, 2.2, 0)
+	var top := ray(probe, probe + Vector3(0, -3.4, 0))
+	if not top or top.normal.y < 0.7:
+		return false
+	global_position = top.position + Vector3(0, HALF + 0.05, 0)
+	velocity = -normal * 3.0
+	facing = -normal
+	state = S.GROUND
+	note("vault")
+	Sfx.play("jump", 0.9)
+	return true
+
+func _ceiling(delta: float) -> void:
+	var w := wish()
+	var spd := 7.0 if held("sprint") else 4.0
+	velocity = w * spd + Vector3.UP * 1.0
+	if w.length() > 0.1:
+		facing = w.normalized()
+	if pressed("jump") or pressed("light"):
+		state = S.AIR
+		cling_cool = 0.4
+		velocity = Vector3(w.x * 6.0, -2.0, w.z * 6.0)
+		if Input.is_action_pressed("light"):
+			attack("slam")
+		return
+	move_and_slide()
+	var hit := ray(global_position, global_position + Vector3.UP * (HALF + 0.5))
+	if not hit:
+		state = S.AIR
+		cling_cool = 0.2
+	else:
+		global_position.y = hit.position.y - HALF - 0.02
+
+# --- swinging -------------------------------------------------------------------
+
+## Looks for something real to attach to, ahead and above.
+func find_anchor() -> Variant:
+	var f := wish()
+	if f.length() < 0.2:
+		f = rig.forward()
+	f = f.normalized()
+	var best: Variant = null
+	var best_score := -1e9
+	for yaw in [0.0, -0.45, 0.45, -0.9, 0.9, -1.4, 1.4]:
+		for pitch in [0.65, 0.95, 1.2, 0.4]:
+			var d: Vector3 = f.rotated(Vector3.UP, yaw) * cos(pitch) + Vector3.UP * sin(pitch)
+			var hit := ray(global_position, global_position + d * 42.0)
+			if not hit:
+				continue
+			var rel: Vector3 = hit.position - global_position
+			if rel.y < 3.5 or rel.length() < 6.0:
+				continue
+			var score: float = -absf(rel.length() - 20.0) - absf(yaw) * 9.0 - absf(pitch - 0.8) * 6.0
+			if score > best_score:
+				best_score = score
+				best = hit.position
+	return best
+
+func start_swing() -> bool:
+	if not has_filament or energy < 4.0 or swing_cool > 0.0:
+		return false
+	var a: Variant = find_anchor()
+	if a == null:
+		if not Game.settings.assisted_swing:
+			return false
+		var f := wish()
+		if f.length() < 0.2:
+			f = rig.forward()
+		a = global_position + f.normalized() * 12.0 + Vector3(0, 17, 0)
+	anchor = a
+	rope = global_position.distance_to(anchor)
+	energy -= 4.0
+	swing_hand = not swing_hand
+	state = S.SWING
+	var f := Vector3(anchor.x - global_position.x, 0, anchor.z - global_position.z).normalized()
+	var hv := Vector3(velocity.x, 0, velocity.z)
+	if hv.length() < 9.0:
+		velocity += f * (9.0 - hv.length())
+	Sfx.play("web")
+	note("swing")
+	return true
+
+func _swing(delta: float) -> void:
+	velocity.y -= GRAVITY * delta
+	var w := wish()
+	velocity += w * 13.0 * delta
+	if Game.settings.assisted_swing:
+		# Arcade help: a steady push along the direction of travel.
+		var hv := Vector3(velocity.x, 0, velocity.z)
+		if hv.length() < 17.0 and w.length() > 0.2:
+			velocity += w.normalized() * 8.0 * delta
+	velocity = velocity.limit_length(30.0)
+	# Keep the feet out of the street.
+	var floor_hit := ray(global_position, global_position + Vector3.DOWN * 40.0)
+	if floor_hit and anchor.y > floor_hit.position.y:
+		var max_len: float = maxf(4.0, anchor.y - floor_hit.position.y - HALF - 1.2)
+		if rope > max_len:
+			rope = move_toward(rope, max_len, 26.0 * delta)
+	if held("jump"):
+		rope = maxf(4.0, rope - 9.0 * delta)
+	var to := global_position - anchor
+	var dist := to.length()
+	if dist > rope:
+		var n := to / dist
+		var out := velocity.dot(n)
+		if out > 0.0:
+			velocity -= n * out
+		velocity -= n * (dist - rope) / delta * 0.35
+	var hv := Vector3(velocity.x, 0, velocity.z)
+	if hv.length() > 1.0:
+		facing = hv.normalized()
+	move_and_slide()
+	if is_on_floor():
+		state = S.GROUND
+		return
+	if is_on_wall():
+		var n := get_wall_normal()
+		if absf(n.y) < 0.3:
+			var hit := ray(global_position, global_position - n * 1.0)
+			if hit:
+				attach_wall(n, hit.position)
+				return
+	if pressed("light"):
+		attack("air")
+		return
+	if pressed("heavy"):
+		attack("slam")
+		return
+	var past_top := global_position.y > anchor.y - rope * 0.25 and velocity.y > 0.0
+	if not held("swing") or past_top:
+		state = S.AIR
+		velocity.y += 4.5
+		velocity.x *= 1.08
+		velocity.z *= 1.08
+		swing_cool = 0.22
+
+# --- zip, shot, yank ----------------------------------------------------------
+
+func aim_hit(range_m := 45.0) -> Dictionary:
+	var from := rig.cam.global_position
+	var d := rig.aim_dir()
+	var skip := from.distance_to(global_position)
+	return ray(from + d * skip, from + d * (skip + range_m))
+
+func start_zip(point: Variant = null, n := Vector3.UP) -> bool:
+	if not has_filament or energy < 10.0:
+		return false
+	if point == null:
+		var hit := aim_hit()
+		if not hit:
+			# Aim a little higher, which is what a rooftop grab wants.
+			var d := rig.forward() * 0.8 + Vector3.UP * 0.6
+			hit = ray(global_position, global_position + d.normalized() * 40.0)
+		if not hit:
+			return false
+		point = hit.position
+		n = hit.normal
+	zip_to = point
+	zip_normal = n
+	energy -= 10.0
+	zip_time = 0.0
+	state = S.ZIP
+	Sfx.play("web", 1.2)
+	note("zip")
+	return true
+
+func _zip(delta: float) -> void:
+	zip_time += delta
+	var goal := zip_to + zip_normal * (RADIUS + 0.1 if absf(zip_normal.y) < 0.5 else HALF + 0.05)
+	var to := goal - global_position
+	velocity = to.normalized() * 32.0
+	facing = Vector3(to.x, 0, to.z).normalized() if Vector2(to.x, to.z).length() > 0.3 else facing
+	var close := to.length() < 0.8
+	if not close:
+		move_and_slide()
+	if close or zip_time > 1.6 or (get_slide_collision_count() > 0 and zip_time > 0.05):
+		velocity = velocity * 0.15
+		if absf(zip_normal.y) < 0.3:
+			var hit := ray(global_position, global_position - zip_normal * 1.6)
+			if hit:
+				attach_wall(zip_normal, hit.position)
+				return
+		if zip_normal.y < -0.7:
+			var hit := ray(global_position, global_position + Vector3.UP * 1.8)
+			if hit:
+				attach_ceiling(hit)
+				return
+		state = S.AIR
+		velocity.y = 3.0
+
+func shoot() -> void:
+	if not has_filament:
+		return
+	if energy < 12.0:
+		toast("Not enough filament")
+		return
+	energy -= 12.0
+	var target := lock_target if is_instance_valid(lock_target) else nearest_enemy(22.0, rig.forward(), 0.5)
+	var dir := rig.aim_dir()
+	if is_instance_valid(target):
+		dir = (target.global_position - global_position).normalized()
+		facing = Vector3(dir.x, 0, dir.z).normalized()
+	elif dir.y < -0.2:
+		dir = rig.forward()
+	var p := Projectile.new()
+	p.friendly = true
+	p.velocity = dir * 34.0
+	p.level = level
+	level.add_child(p)
+	p.global_position = global_position + Vector3(0, 0.3, 0) + dir * 0.6
+	Sfx.play("web", 1.35)
+	note("shot")
+	if state in [S.GROUND, S.ACT]:
+		_begin("cast", 0.22, 9.0)
+
+func yank() -> void:
+	if not has_filament:
+		return
+	if energy < 14.0:
+		toast("Not enough filament")
+		return
+	var target: Enemy = lock_target if is_instance_valid(lock_target) else nearest_enemy(20.0, rig.forward(), 0.5)
+	if is_instance_valid(target):
+		energy -= 14.0
+		strand_end = target.global_position
+		strand_t = 0.3
+		target.yanked(self)
+		facing = (target.global_position - global_position).slide(Vector3.UP).normalized()
+		Sfx.play("web", 0.8)
+		note("yank")
+		if state == S.GROUND:
+			_begin("cast", 0.3, 9.0)
+		return
+	# Retrieve distant objects.
+	var best: Pickup = null
+	var best_d := 25.0
+	for n in get_tree().get_nodes_in_group("pickup"):
+		var pk := n as Pickup
+		var rel := pk.global_position - global_position
+		if rel.length() < best_d and rel.normalized().dot(rig.aim_dir()) > 0.75:
+			best = pk
+			best_d = rel.length()
+	if best:
+		energy -= 6.0
+		best.pulled = true
+		strand_end = best.global_position
+		strand_t = 0.3
+		Sfx.play("web", 0.8)
+		note("retrieve")
+
+# --- combat -------------------------------------------------------------------
+
+func nearest_enemy(range_m: float, dir := Vector3.ZERO, min_dot := -1.0) -> Enemy:
+	var best: Enemy = null
+	var best_s := 1e9
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Enemy
+		if e.is_dead():
+			continue
+		var rel := e.global_position - global_position
+		var d := rel.length()
+		if d > range_m:
+			continue
+		var dot := rel.slide(Vector3.UP).normalized().dot(dir.slide(Vector3.UP).normalized()) if dir != Vector3.ZERO else 1.0
+		if dot < min_dot:
+			continue
+		var s := d * (2.0 - dot)
+		if s < best_s:
+			best_s = s
+			best = e
+	return best
+
+func _begin(a: String, length: float, hit_at: float) -> void:
+	act = a
+	act_t = 0.0
+	act_len = length
+	act_hit_at = hit_at
+	act_done = false
+	queued = ""
+	state = S.ACT
+
+func attack(kind: String) -> void:
+	var w := wish()
+	if w.length() > 0.2:
+		facing = w.normalized()
+	var target := lock_target if is_instance_valid(lock_target) else nearest_enemy(5.0 if kind in ["light", "heavy"] else 9.0, facing, 0.0)
+	if is_instance_valid(target):
+		var rel := target.global_position - global_position
+		if rel.slide(Vector3.UP).length() > 0.1:
+			facing = rel.slide(Vector3.UP).normalized()
+	match kind:
+		"light":
+			combo += 1
+			combo_t = 0.9
+			var third := combo % 3 == 0
+			_begin("kick" if third else ("punch1" if combo % 3 == 1 else "punch2"), 0.36 if third else 0.24, 0.16 if third else 0.1)
+		"heavy":
+			# Against a restrained foe, a heavy blow becomes a throw.
+			if is_instance_valid(target) and target.is_bound() and global_position.distance_to(target.global_position) < 2.6:
+				_begin("throw", 0.35, 0.18)
+			else:
+				_begin("heavy", 0.5, 0.24)
+		"air":
+			_begin("airkick", 0.4, 0.02)
+			var v := facing * 13.0
+			if is_instance_valid(target):
+				v = (target.global_position - global_position).normalized() * 17.0
+			velocity = v + Vector3(0, 1.0, 0)
+		"slam":
+			_begin("slam", 2.0, 9.0)
+			velocity = Vector3(velocity.x * 0.2, -28.0, velocity.z * 0.2)
+	Sfx.play("whoosh", 1.6)
+
+func _act(delta: float) -> void:
+	act_t += delta
+	match act:
+		"slam":
+			move_and_slide()
+			if is_on_floor():
+				slam_land()
+			elif act_t > act_len:
+				state = S.AIR
+			return
+		"airkick":
+			velocity.y -= GRAVITY * 0.3 * delta
+			if not act_done and strike(1.9, -0.2, 14.0, 7.0, false):
+				act_done = true
+				velocity = -facing * 3.0 + Vector3(0, 7.0, 0)
+		_:
+			velocity.x = move_toward(velocity.x, 0, 60.0 * delta)
+			velocity.z = move_toward(velocity.z, 0, 60.0 * delta)
+			velocity.y = -1.0 if is_on_floor() else velocity.y - GRAVITY * delta
+			var t: Enemy = nearest_enemy(3.2, facing, 0.3)
+			if t and act_t < act_hit_at and global_position.distance_to(t.global_position) > 1.2:
+				velocity.x = facing.x * 8.0
+				velocity.z = facing.z * 8.0
+			if not act_done and act_t >= act_hit_at and act_hit_at < 5.0:
+				act_done = true
+				_resolve_hit()
+	move_and_slide()
+	if pressed("light") and act in ["punch1", "punch2", "kick"]:
+		queued = "light"
+	if pressed("heavy") and act in ["punch1", "punch2", "kick"]:
+		queued = "heavy"
+	if pressed("jump") and is_on_floor() and act_done:
+		jump()
+		return
+	if act_t >= act_len:
+		state = S.GROUND if is_on_floor() else S.AIR
+		if queued != "" and state == S.GROUND:
+			attack(queued)
+
+func _resolve_hit() -> void:
+	var bonus := 1.6 if counter_t > 0.0 else 1.0
+	match act:
+		"punch1", "punch2":
+			strike(2.1, 0.3, 9.0 * bonus, 2.5, false)
+		"kick":
+			strike(2.3, 0.1, 16.0 * bonus, 7.0, true)
+		"heavy":
+			strike(2.4, 0.2, 24.0 * bonus, 9.0, true)
+		"throw":
+			var e := nearest_enemy(2.8, facing, -0.2)
+			if e:
+				e.thrown(facing * 14.0 + Vector3(0, 6.0, 0))
+				Sfx.play("heavy")
+				note("throw")
+	if counter_t > 0.0:
+		note("counter")
+		counter_t = 0.0
+
+## Damages every enemy in an arc. Returns true if anything was struck.
+func strike(reach: float, min_dot: float, dmg: float, knock: float, heavy: bool) -> bool:
+	var any := false
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Enemy
+		if e.is_dead():
+			continue
+		var rel := e.global_position - global_position
+		if absf(rel.y) > 2.2 or rel.slide(Vector3.UP).length() > reach + e.girth:
+			continue
+		if rel.slide(Vector3.UP).normalized().dot(facing) < min_dot:
+			continue
+		e.hit(dmg, facing * knock, heavy)
+		any = true
+		note("hit")
+	for n in get_tree().get_nodes_in_group("breakable"):
+		var b := n as Breakable
+		if global_position.distance_to(b.global_position) < reach + 0.8:
+			b.hit(dmg)
+			any = true
+	if any:
+		Sfx.play("heavy" if heavy else "punch")
+		rig.shake = 0.5 if heavy else 0.2
+		Fx.burst(level, global_position + facing * 1.0 + Vector3(0, 0.3, 0), Color(1.0, 0.85, 0.4), 6, 4.0, 0.14, 0.22)
+	return any
+
+func slam_land() -> void:
+	strike(3.8, -1.0, 22.0, 8.0, true)
+	Sfx.play("boom", 1.4)
+	rig.shake = 1.0
+	Fx.burst(level, global_position + Vector3(0, -HALF, 0), Color(0.55, 0.5, 0.45), 18, 6.0, 0.2, 0.45)
+	note("slam")
+	_begin("crouch", 0.3, 9.0)
+
+func start_dodge() -> void:
+	var w := wish()
+	var d := w.normalized() if w.length() > 0.2 else -facing
+	state = S.DODGE
+	act_t = 0.0
+	velocity = d * 15.0 + Vector3(0, 0.0 if is_on_floor() else 3.0, 0)
+	invuln = maxf(invuln, 0.4)
+	# Dodging while the warning sounds opens a counter.
+	if danger > 0.0:
+		counter_t = 1.2
+		toast("COUNTER!")
+	Sfx.play("whoosh", 1.3)
+	note("dodge")
+
+func _dodge(delta: float) -> void:
+	act_t += delta
+	velocity.y -= GRAVITY * delta
+	move_and_slide()
+	if act_t > 0.36:
+		velocity *= 0.4
+		state = S.GROUND if is_on_floor() else S.AIR
+
+func _hurt(delta: float) -> void:
+	act_t += delta
+	velocity.y -= GRAVITY * delta
+	velocity.x = move_toward(velocity.x, 0, 18.0 * delta)
+	velocity.z = move_toward(velocity.z, 0, 18.0 * delta)
+	move_and_slide()
+	if act_t > 0.3:
+		state = S.GROUND if is_on_floor() else S.AIR
+
+## Stealth takedown, suspension and finishers.
+func interact() -> void:
+	var e := nearest_enemy(2.6)
+	if e == null or e.kind == "jackal":
+		return
+	var rel := e.global_position - global_position
+	facing = rel.slide(Vector3.UP).normalized()
+	if not e.aware:
+		e.takedown()
+		note("takedown")
+		toast("Silent takedown")
+	elif e.is_bound() or e.hp < e.max_hp * 0.3:
+		if e.is_bound() and ray(e.global_position, e.global_position + Vector3.UP * 14.0):
+			e.suspend()
+			note("suspend")
+			toast("Suspended")
+		else:
+			e.takedown()
+			note("finisher")
+			toast("Finisher")
+	else:
+		return
+	Sfx.play("heavy")
+	_begin("heavy", 0.45, 9.0)
+
+func context_prompt() -> String:
+	var key: String = Game.binding_name("interact")
+	var e := nearest_enemy(2.6)
+	if e and e.kind != "jackal":
+		if not e.aware:
+			return "[%s] Takedown" % key
+		if e.is_bound():
+			return "[%s] Suspend  -  Heavy: Throw" % key
+		if e.hp < e.max_hp * 0.3:
+			return "[%s] Finisher" % key
+	return prompt
+
+func damage(amount: float, from: Vector3, forced := false) -> void:
+	if state == S.DEAD or (invuln > 0.0 and not forced):
+		return
+	if barrier_t > 0.0 and not forced:
+		Sfx.play("web", 0.5)
+		return
+	hp -= amount * (1.0 if forced else Game.damage_scale())
+	invuln = 0.7
+	Sfx.play("hurt")
+	rig.shake = 0.8
+	if hp <= 0.0:
+		hp = 0.0
+		state = S.DEAD
+		died.emit()
+		return
+	var away := (global_position - from).slide(Vector3.UP).normalized()
+	velocity = away * 7.0 + Vector3(0, 4.0, 0)
+	state = S.HURT
+	act_t = 0.0
+
+# --- presentation -------------------------------------------------------------
+
+func _visuals(delta: float) -> void:
+	var up := Vector3.UP
+	var fwd := facing
+	var anim := "idle"
+	var spd := 1.0
+	var offset := Vector3(0, -HALF, 0)
+	match state:
+		S.GROUND:
+			var h := Vector2(velocity.x, velocity.z).length()
+			if h > 0.8:
+				anim = "run" if h > 5.0 else "walk"
+				spd = clampf(h / RUN, 0.6, 1.4)
+				step_t -= delta * spd
+				if step_t <= 0.0:
+					step_t = 0.31
+					Sfx.play("step")
+			elif get_tree().get_first_node_in_group("enemy") and nearest_enemy(8.0):
+				anim = "windup"
+		S.AIR:
+			anim = "jump" if velocity.y > 1.0 else "fall"
+		S.SWING:
+			anim = "swing" if swing_hand else "swing_l"
+			up = (anchor - global_position).normalized()
+			offset = up * -HALF
+		S.ZIP:
+			anim = "zip"
+		S.WALL:
+			anim = "crawl"
+			# Head towards travel, belly to the wall.
+			var v := velocity.slide(normal)
+			up = v.normalized() if v.length() > 1.5 else Vector3.UP
+			if held("sprint") and v.length() > 6.0:
+				anim = "run"
+				up = normal
+				fwd = v.normalized()
+				offset = -normal * RADIUS
+			else:
+				fwd = -normal
+				offset = -up * HALF - normal * 0.12
+			spd = clampf(v.length() / 5.0, 0.0, 2.0)
+			step_t -= delta * spd
+			if step_t <= 0.0 and v.length() > 1.0:
+				step_t = 0.35
+				Sfx.play("climb")
+		S.CEILING:
+			anim = "crawl"
+			up = facing
+			fwd = Vector3.UP
+			offset = -facing * HALF + Vector3(0, HALF - 0.2, 0)
+			spd = clampf(velocity.slide(Vector3.UP).length() / 4.0, 0.0, 2.0)
+		S.ACT:
+			anim = act if act != "throw" else "heavy"
+		S.DODGE:
+			anim = "dodge"
+		S.HURT:
+			anim = "hurt"
+		S.DEAD:
+			anim = "down"
+	model.play(anim, spd)
+	# Orient the figure so that its -Z is fwd and its +Y is up.
+	if absf(fwd.dot(up)) > 0.99:
+		fwd = rig.forward() if state != S.SWING else Vector3.FORWARD
+	var z := -(fwd - up * fwd.dot(up)).normalized()
+	var x := up.cross(z).normalized()
+	var want := Basis(x, up, x.cross(up)).orthonormalized()
+	model.basis = Basis(model.basis.get_rotation_quaternion().slerp(want.get_rotation_quaternion(), minf(1.0, delta * 16.0)))
+	model.position = offset
+	model.visible = invuln <= 0.0 or state == S.DODGE or int(invuln * 20.0) % 2 == 0
+
+	strand.visible = state in [S.SWING, S.ZIP]
+	if state == S.SWING:
+		strand.draw(model.wrist(swing_hand), anchor)
+	elif state == S.ZIP:
+		strand.draw(model.wrist(true), zip_to)
+	strand2.visible = strand_t > 0.0 or state == S.ZIP
+	if strand_t > 0.0:
+		strand2.draw(model.wrist(true), strand_end, 0.2)
+	elif state == S.ZIP:
+		strand2.draw(model.wrist(false), zip_to)
+
+	var floor_hit := ray(global_position, global_position + Vector3.DOWN * 30.0)
+	shadow.visible = not floor_hit.is_empty() and state != S.CEILING
+	if floor_hit:
+		shadow.global_position = floor_hit.position + Vector3(0, 0.04, 0)
