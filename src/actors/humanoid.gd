@@ -24,6 +24,7 @@ const GEAR := {
 	"suit_classic": ["hood", "bracers", "sash"], "suit_emerald": ["hair", "bracers", "pauldrons", "sash"],
 	"suit_pleiadian": ["helm", "bracers", "pauldrons"], "suit_kemetic": ["nemes", "bracers", "collar", "sash"],
 	"suit_obsidian": ["hood", "bracers", "pauldrons"],
+	"civ_coat": ["tails", "hair"], "civ_red": ["longhair"],
 	"thug": ["beanie", "tails"], "gunner": ["hair", "tails", "pistol"], "brute": ["pauldrons", "bracers"],
 	"jackal": ["jackal", "pauldrons", "bracers", "pack", "cannon"], "civ": ["cap"],
 	"minhapi": ["longhair", "collar", "skirt", "atef", "bracers"],
@@ -49,46 +50,61 @@ var sway := 0.0
 var bulk := 1.0
 var outfit := "suit"
 var mat: ShaderMaterial
-var _meshes: Array[MeshInstance3D] = []
-var _phase := 0.0
+var skeleton: Skeleton3D
+var skin_mesh: MeshInstance3D
+## Seconds the pose stays frozen, for the bite of an impact.
+var freeze_t := 0.0
+var flash_t := 0.0
+var _parts: Array = []  # [joint, mesh, offset, soft]
+var _joints: Array[Node3D] = []
+## Every sole point, in shin space: heel and toe.
+const SOLES := [Vector3(0, -0.465, 0.07), Vector3(0, -0.465, -0.18)]
+## Poses in which the feet must rest on the floor.
+const GROUNDED := ["idle", "ready", "walk", "run", "sprint", "land", "punch1", "punch2", "uppercut", "cast",
+	"crouch", "aim", "windup", "hurt", "cower", "heavy", "kick", "bound"]
 
 func _joint(parent: Node3D, pos: Vector3) -> Node3D:
 	var j := Node3D.new()
 	j.position = pos
 	parent.add_child(j)
+	_joints.append(j)
 	return j
 
-func _add(parent: Node3D, mesh: Mesh, pos := Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshKit.inst(mesh, mat, pos, parent)
-	_meshes.append(mi)
-	return mi
+## `soft` parts bend with their neighbouring joints; the rest stay rigid.
+func _add(parent: Node3D, mesh: Mesh, pos := Vector3.ZERO, soft := false) -> void:
+	_parts.append([parent, mesh, pos, soft])
 
-func _tube(parent: Node3D, rings: Array, sides: int, region: Rect2, width := 1.0, pos := Vector3.ZERO, top := true, bottom := true) -> MeshInstance3D:
-	return _add(parent, MeshKit.loft(rings, sides, region, width, top, bottom), pos)
+func _tube(parent: Node3D, rings: Array, sides: int, region: Rect2, width := 1.0, pos := Vector3.ZERO, top := true, bottom := true, soft := false) -> void:
+	_add(parent, MeshKit.loft(rings, sides, region, width, top, bottom), pos, soft)
 
-func _block(parent: Node3D, corners: Array, region: Rect2) -> MeshInstance3D:
-	return _add(parent, MeshKit.hexa(corners, region))
+func _block(parent: Node3D, corners: Array, region: Rect2) -> void:
+	_add(parent, MeshKit.hexa(corners, region))
 
 ## A tapered box: `top` and `bot` are (half width, y, half depth, z centre).
-func _taper(parent: Node3D, top: Vector4, bot: Vector4, region: Rect2, x := 0.0) -> MeshInstance3D:
-	return _block(parent, [
+func _taper(parent: Node3D, top: Vector4, bot: Vector4, region: Rect2, x := 0.0) -> void:
+	_block(parent, [
 		Vector3(x - top.x, top.y, top.w - top.z), Vector3(x + top.x, top.y, top.w - top.z),
 		Vector3(x + top.x, top.y, top.w + top.z), Vector3(x - top.x, top.y, top.w + top.z),
 		Vector3(x - bot.x, bot.y, bot.w - bot.z), Vector3(x + bot.x, bot.y, bot.w - bot.z),
 		Vector3(x + bot.x, bot.y, bot.w + bot.z), Vector3(x - bot.x, bot.y, bot.w + bot.z)], region)
 
 func build(which: String, width := 1.0) -> Humanoid:
+	_construct(which, width)
+	_bake()
+	return self
+
+func _construct(which: String, width: float) -> void:
 	outfit = which
 	bulk = width
 	mat = Mats.get_mat("body_" + which)
 	var gear: Array = GEAR.get(which, [])
 	var b := width
 	hips = _joint(self, Vector3(0, 0.95, 0))
-	_tube(hips, [[0.1, 0.14, 0.098], [0.02, 0.168, 0.118], [-0.06, 0.155, 0.11], [-0.12, 0.07, 0.07]], 8, PELVIS, b, Vector3.ZERO, false, true)
+	_tube(hips, [[0.1, 0.14, 0.098], [0.02, 0.168, 0.118], [-0.06, 0.155, 0.11], [-0.12, 0.07, 0.07]], 8, PELVIS, b, Vector3.ZERO, false, true, true)
 	torso = _joint(hips, Vector3(0, 0.06, 0))
 	# Neck, shoulders, chest, ribs, waist.
 	_tube(torso, [[0.57, 0.062, 0.058], [0.53, 0.13, 0.078], [0.47, 0.235, 0.112], [0.37, 0.238, 0.15, -0.012],
-		[0.27, 0.192, 0.128, -0.006], [0.14, 0.138, 0.1], [0.0, 0.147, 0.108]], 10, TORSO, b, Vector3.ZERO, false, false)
+		[0.27, 0.192, 0.128, -0.006], [0.14, 0.138, 0.1], [0.0, 0.147, 0.108]], 10, TORSO, b, Vector3.ZERO, false, false, true)
 	head = _joint(torso, Vector3(0, 0.55, 0))
 	_tube(head, [[0.08, 0.052, 0.055], [-0.02, 0.064, 0.064]], 6, SKIN, 1.0 + (b - 1.0) * 1.5, Vector3.ZERO, false, false)
 	_tube(head, [[0.285, 0.03, 0.035], [0.265, 0.085, 0.095], [0.205, 0.112, 0.122], [0.14, 0.11, 0.118],
@@ -101,16 +117,88 @@ func build(which: String, width := 1.0) -> Humanoid:
 		_build_arm(s, gear)
 		_build_leg(s, gear)
 	_dress(gear)
-	return self
+
+## The share of a neighbouring joint in a vertex near a bend: a half at the
+## joint itself, fading out over `reach` metres.
+func _blend(joint: Node3D, v: Vector3) -> Array:
+	var reach := 0.09
+	var parent := joint.get_parent() as Node3D
+	# Near this joint's own pivot, share with the parent.
+	if joint in [fore_l, fore_r, shin_l, shin_r, torso]:
+		var k := 0.5 * clampf(1.0 - absf(v.y) / reach, 0.0, 1.0)
+		if k > 0.0:
+			return [parent, k]
+	# Near a child's pivot, share with the child.
+	for child in [fore_l, fore_r, shin_l, shin_r, torso]:
+		if child.get_parent() == joint:
+			var k := 0.5 * clampf(1.0 - absf(v.y - child.position.y) / reach, 0.0, 1.0)
+			if k > 0.0:
+				return [child, k]
+	return []
+
+## Welds every part into one skinned mesh, so bends are smooth and a figure
+## costs a single draw.
+func _bake() -> void:
+	skeleton = Skeleton3D.new()
+	add_child(skeleton)
+	var rest := {}
+	for i in _joints.size():
+		var j := _joints[i]
+		var up := j.get_parent() as Node3D
+		skeleton.add_bone("b%d" % i)
+		if up != self:
+			skeleton.set_bone_parent(i, _joints.find(up))
+		skeleton.set_bone_rest(i, j.transform)
+		skeleton.set_bone_pose(i, j.transform)
+		rest[j] = (rest[up] if up != self else Transform3D.IDENTITY) * j.transform
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for part in _parts:
+		var joint: Node3D = part[0]
+		var a: Array = (part[1] as Mesh).surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var order: PackedInt32Array = PackedInt32Array(range(v.size()))
+		if a[Mesh.ARRAY_INDEX] != null and (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() > 0:
+			order = a[Mesh.ARRAY_INDEX]
+		var xf: Transform3D = rest[joint]
+		for i in order:
+			var local: Vector3 = v[i] + part[2]
+			verts.append(xf * local)
+			normals.append(xf.basis * (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i])
+			uvs.append((a[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[i])
+			colors.append(Color.WHITE)
+			var other := _blend(joint, local) if part[3] else []
+			var share: float = other[1] if other else 0.0
+			bones.append_array([_joints.find(joint), _joints.find(other[0]) if other else 0, 0, 0])
+			weights.append_array([1.0 - share, share, 0.0, 0.0])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_BONES] = bones
+	arrays[Mesh.ARRAY_WEIGHTS] = weights
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	skin_mesh = MeshKit.inst(mesh, mat, Vector3.ZERO, skeleton)
+	skin_mesh.skin = skeleton.create_skin_from_rest_transforms()
+	skin_mesh.skeleton = NodePath("..")
+	skin_mesh.custom_aabb = AABB(Vector3(-2, -1.5, -2), Vector3(4, 4.5, 4))
+	_parts.clear()
 
 func _build_arm(s: float, gear: Array) -> void:
 	var b := bulk
 	var arm := _joint(torso, Vector3(s * 0.262 * b, 0.45, 0))
 	# The deltoid overlaps the chest so no seam shows when the arm lifts.
-	_tube(arm, [[0.07, 0.035, 0.04], [0.035, 0.078, 0.082], [-0.05, 0.078, 0.078], [-0.13, 0.066, 0.068],
-		[-0.21, 0.054, 0.056], [-0.3, 0.046, 0.048]], 6, ARM_UP, b, Vector3.ZERO, true, false)
+	_tube(arm, [[0.07, 0.035, 0.04], [0.035, 0.08, 0.086], [-0.05, 0.08, 0.084], [-0.13, 0.068, 0.074],
+		[-0.22, 0.058, 0.063], [-0.29, 0.052, 0.056]], 6, ARM_UP, b, Vector3.ZERO, true, false, true)
 	var fore := _joint(arm, Vector3(0, -0.29, 0))
-	_tube(fore, [[0.025, 0.046, 0.048], [-0.06, 0.057, 0.06], [-0.16, 0.044, 0.046], [-0.24, 0.032, 0.028]], 6, ARM_LOW, b, Vector3.ZERO, true, false)
+	_tube(fore, [[0.0, 0.052, 0.056], [-0.07, 0.06, 0.065], [-0.16, 0.046, 0.05], [-0.24, 0.033, 0.03]], 6, ARM_LOW, b, Vector3.ZERO, false, false, true)
 	# Hand: palm, curled fingers, thumb.
 	var hb := 1.0 + (b - 1.0) * 0.8
 	_taper(fore, Vector4(0.022 * hb, -0.235, 0.032 * hb, 0.0), Vector4(0.027 * hb, -0.31, 0.046 * hb, -0.004), GLOVE)
@@ -134,9 +222,9 @@ func _build_arm(s: float, gear: Array) -> void:
 func _build_leg(s: float, _gear: Array) -> void:
 	var b := bulk
 	var leg := _joint(hips, Vector3(s * 0.092 * b, -0.05, 0))
-	_tube(leg, [[0.05, 0.06, 0.07], [-0.03, 0.095, 0.105], [-0.16, 0.088, 0.096], [-0.31, 0.068, 0.072], [-0.45, 0.054, 0.058]], 7, LEG_UP, b, Vector3.ZERO, false, false)
+	_tube(leg, [[0.05, 0.062, 0.074], [-0.03, 0.096, 0.112], [-0.18, 0.088, 0.104], [-0.34, 0.069, 0.08], [-0.44, 0.063, 0.072]], 7, LEG_UP, b, Vector3.ZERO, false, false, true)
 	var shin := _joint(leg, Vector3(0, -0.44, 0))
-	_tube(shin, [[0.025, 0.055, 0.058], [-0.09, 0.066, 0.072, 0.012], [-0.2, 0.05, 0.055, 0.006], [-0.27, 0.044, 0.048]], 6, LEG_LOW, b, Vector3.ZERO, false, false)
+	_tube(shin, [[0.0, 0.063, 0.072], [-0.1, 0.07, 0.082, 0.012], [-0.2, 0.052, 0.06, 0.006], [-0.27, 0.045, 0.05]], 6, LEG_LOW, b, Vector3.ZERO, false, false, true)
 	# Boot: a flared cuff, the ankle and a foot with a toe.
 	_tube(shin, [[-0.235, 0.064, 0.07], [-0.27, 0.052, 0.056], [-0.39, 0.05, 0.058]], 6, BOOT, b, Vector3.ZERO, false, false)
 	var fw := 0.056 * (1.0 + (b - 1.0) * 0.6)
@@ -206,17 +294,24 @@ func _dress(gear: Array) -> void:
 func brighten(k: float) -> void:
 	mat = mat.duplicate() as ShaderMaterial
 	mat.set_shader_parameter("tint", Color(k, k, k, 1.0))
-	for m in _meshes:
-		m.material_override = mat
+	skin_mesh.material_override = mat
+
+## A white blink when struck.
+func flash() -> void:
+	flash_t = 0.09
+	skin_mesh.material_override = Mats.color(Color(1.0, 0.92, 0.75), 1.0)
 
 func triangle_count() -> int:
-	var n := 0
-	for m in _meshes:
-		for s in m.mesh.get_surface_count():
-			var a := m.mesh.surface_get_arrays(s)
-			var idx = a[Mesh.ARRAY_INDEX]
-			n += (idx.size() if idx != null and idx.size() > 0 else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
-	return n
+	return (skin_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+
+## Height of the lowest sole above the figure's origin.
+func lowest_sole() -> float:
+	var low := 9.0
+	for shin in [shin_l, shin_r]:
+		var xf: Transform3D = hips.transform * (shin.get_parent() as Node3D).transform * shin.transform
+		for point in SOLES:
+			low = minf(low, (xf * (point as Vector3)).y)
+	return low
 
 func wrist(right: bool) -> Vector3:
 	var f := fore_r if right else fore_l
@@ -231,6 +326,13 @@ func play(a: String, spd := 1.0, from := 0.0) -> void:
 
 # Positive x rotation swings a limb forward (towards -Z).
 func _process(delta: float) -> void:
+	if flash_t > 0.0:
+		flash_t -= delta
+		if flash_t <= 0.0:
+			skin_mesh.material_override = mat
+	if freeze_t > 0.0:
+		freeze_t -= delta
+		return
 	anim_t += delta * speed
 	var t := anim_t
 	var p := {"hy": 0.95, "hips": Vector3.ZERO, "torso": Vector3.ZERO, "head": Vector3.ZERO,
@@ -253,23 +355,44 @@ func _process(delta: float) -> void:
 			p.ll = Vector3(0.45, 0, -0.16); p.sl = -0.55; p.lr = Vector3(-0.2, 0, 0.16); p.sr = -0.4
 			p.torso = Vector3(-0.18, 0.35, 0); p.head.y = -0.3
 			p.al = Vector3(0.75, 0, -0.28); p.fl = 1.75; p.ar = Vector3(0.45, 0, 0.3); p.fr = 1.9
-		"run", "walk":
-			var run := anim == "run"
-			var f := t * (10.5 if run else 7.5)
-			var s := sin(f)
+		"walk":
+			var f := t * 7.5
+			var sw := sin(f)
 			var c := cos(f)
-			var k := 1.0 if run else 0.5
+			p.ll.x = sw * 0.45 + 0.05; p.lr.x = -sw * 0.45 + 0.05
+			p.sl = -maxf(0.0, c) * 0.85 - 0.08; p.sr = -maxf(0.0, -c) * 0.85 - 0.08
+			p.al = Vector3(-sw * 0.45, 0, -0.14); p.ar = Vector3(sw * 0.45, 0, 0.14)
+			p.fl = 0.4; p.fr = 0.4
+			p.torso = Vector3(-0.08, -sw * 0.1, sway * 0.12)
+			p.hips = Vector3(0, sw * 0.09, sway * 0.06)
+		"run":
+			var f := t * 11.5
+			var sw := sin(f)
+			var c := cos(f)
 			# The knee folds as the leg comes through and straightens to strike.
-			p.ll.x = s * 0.9 * k + 0.12 * k
-			p.lr.x = -s * 0.9 * k + 0.12 * k
-			p.sl = -maxf(0.0, c) * 1.9 * k - maxf(0.0, -s) * 0.35 - 0.1
-			p.sr = -maxf(0.0, -c) * 1.9 * k - maxf(0.0, s) * 0.35 - 0.1
-			p.al = Vector3(-s * 1.0 * k, 0, -0.16); p.ar = Vector3(s * 1.0 * k, 0, 0.16)
-			p.fl = 1.5 * k + 0.2 - s * 0.35 * k; p.fr = 1.5 * k + 0.2 + s * 0.35 * k
-			p.torso = Vector3(-0.28 * k, -s * 0.2 * k, sway * 0.22)
-			p.hips = Vector3(0, s * 0.16 * k, sway * 0.12)
-			p.head = Vector3(0.18 * k, s * 0.08 * k, 0)
-			p.hy = 0.91 + absf(c) * 0.075 * k
+			p.ll.x = sw * 0.85 + 0.15; p.lr.x = -sw * 0.85 + 0.15
+			p.sl = -maxf(0.0, c) * 1.9 - maxf(0.0, -sw) * 0.35 - 0.12
+			p.sr = -maxf(0.0, -c) * 1.9 - maxf(0.0, sw) * 0.35 - 0.12
+			p.al = Vector3(-sw * 0.95, 0, -0.17); p.ar = Vector3(sw * 0.95, 0, 0.17)
+			p.fl = 1.55 - sw * 0.35; p.fr = 1.55 + sw * 0.35
+			p.torso = Vector3(-0.26, -sw * 0.2, sway * 0.22)
+			p.hips = Vector3(0, sw * 0.16, sway * 0.12)
+			p.head = Vector3(0.17, sw * 0.08, 0)
+			rate = 26.0
+		"sprint":
+			# Flat out: long stride, chest down, arms driving.
+			var f := t * 13.0
+			var sw := sin(f)
+			var c := cos(f)
+			p.ll.x = sw * 1.15 + 0.35; p.lr.x = -sw * 1.15 + 0.35
+			p.sl = -maxf(0.0, c) * 2.25 - maxf(0.0, -sw) * 0.25 - 0.15
+			p.sr = -maxf(0.0, -c) * 2.25 - maxf(0.0, sw) * 0.25 - 0.15
+			p.al = Vector3(-sw * 1.5 - 0.1, 0, -0.2); p.ar = Vector3(sw * 1.5 - 0.1, 0, 0.2)
+			p.fl = 1.75 - sw * 0.45; p.fr = 1.75 + sw * 0.45
+			p.torso = Vector3(-0.55, -sw * 0.26, sway * 0.3)
+			p.hips = Vector3(-0.08, sw * 0.2, sway * 0.16)
+			p.head = Vector3(0.45, sw * 0.1, 0)
+			rate = 30.0
 		"jump":
 			p.ll.x = 1.05; p.sl = -1.7; p.lr.x = -0.1; p.sr = -0.35
 			p.al = Vector3(2.5, 0, -0.45); p.ar = Vector3(-0.35, 0, 0.75); p.fr = 0.7
@@ -415,6 +538,30 @@ func _process(delta: float) -> void:
 			p.hy = 0.55; p.ll.x = 1.65; p.sl = -2.35; p.lr.x = 1.65; p.sr = -2.35
 			p.al = Vector3(2.5 + sh, 0, 0.35); p.ar = Vector3(2.5 - sh, 0, -0.35); p.fl = 1.9; p.fr = 1.9
 			p.torso.x = -0.4; p.head.x = -0.3
+		"uppercut":
+			# Sink, then drive the fist up through the chin.
+			var k := clampf((t - 0.1) / 0.16, 0.0, 1.0)
+			var dip := clampf(t / 0.1, 0.0, 1.0) * (1.0 - k)
+			p.ar = Vector3(lerpf(-0.5, 2.85, k), 0, 0.1); p.fr = lerpf(1.9, 0.35, k)
+			p.al = Vector3(0.5, 0, -0.5); p.fl = 1.8
+			p.torso = Vector3(-0.45 * dip + 0.3 * k, -0.6 * dip + 0.5 * k, 0)
+			p.ll.x = 0.9 * dip; p.sl = -1.3 * dip - 0.1; p.lr.x = -0.2; p.sr = -0.9 * dip - 0.15
+			p.head.x = 0.3 * k
+			rate = 32.0
+		"ko":
+			# Knocked off their feet and tumbling.
+			var w := sin(t * 14.0) * 0.25 * clampf(1.0 - t, 0.0, 1.0)
+			p.hy = lerpf(0.95, 0.2, clampf((t - 0.12) * 2.6, 0.0, 1.0))
+			p.hips.x = minf(t * 5.0, 1.45); p.torso.x = 0.35; p.head.x = 0.4
+			p.al = Vector3(1.9 + w, 0, -0.9); p.ar = Vector3(1.4 - w, 0, 0.9)
+			p.ll = Vector3(0.9 - w, 0, -0.2); p.sl = -0.9; p.lr = Vector3(0.45 + w, 0, 0.2); p.sr = -0.5
+			rate = 16.0
+		"getup":
+			var k := smoothstep(0.0, 1.0, clampf(t / 0.45, 0.0, 1.0))
+			p.hy = lerpf(0.25, 0.95, k); p.hips.x = lerpf(1.4, 0.0, k)
+			p.torso.x = -0.7 * sin(k * PI); p.al = Vector3(0.9 * (1.0 - k), 0, -0.7); p.ar = Vector3(0.9 * (1.0 - k), 0, 0.7)
+			p.ll.x = 1.5 * sin(k * PI); p.sl = -1.9 * sin(k * PI); p.lr.x = 0.5 * sin(k * PI); p.sr = -1.2 * sin(k * PI)
+			rate = 22.0
 		"hover":
 			var br := sin(t * 1.4)
 			p.hy = 0.95 + br * 0.04; p.al = Vector3(0.3, 0, -0.5); p.ar = Vector3(0.3, 0, 0.5)
@@ -438,3 +585,13 @@ func _process(delta: float) -> void:
 	leg_r.rotation = leg_r.rotation.lerp(p.lr, w)
 	shin_l.rotation.x = lerpf(shin_l.rotation.x, p.sl, w)
 	shin_r.rotation.x = lerpf(shin_r.rotation.x, p.sr, w)
+	if anim in GROUNDED:
+		# Keep the lower sole on the floor, with a little flight when running.
+		var lift := 0.0
+		if anim == "run":
+			lift = absf(cos(anim_t * 11.5)) * 0.05
+		elif anim == "sprint":
+			lift = absf(cos(anim_t * 13.0)) * 0.09
+		hips.position.y += lift - lowest_sole()
+	for i in _joints.size():
+		skeleton.set_bone_pose(i, _joints[i].transform)

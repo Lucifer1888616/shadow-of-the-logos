@@ -2,6 +2,9 @@ class_name Hud
 extends Control
 ## Meters, objective, danger sense, prompts and subtitles.
 
+## Held here: a texture loaded only inside _draw is freed before it is rendered.
+const EMBLEM := preload("res://assets/tex/emblem.png")
+
 var player: Player
 var runner: Runner
 var toast_text := ""
@@ -41,7 +44,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(s, s))
 	# Portrait emblem and meters.
 	draw_circle(Vector2(24, 26), 17, Color(0.02, 0.05, 0.04))
-	draw_texture_rect(Mats.tex("emblem"), Rect2(8, 10, 32, 32), false)
+	draw_texture_rect(EMBLEM, Rect2(8, 10, 32, 32), false)
 	draw_arc(Vector2(24, 26), 17, 0, TAU, 16, Menu.GOLD, 2.0)
 	var hp := player.hp / player.max_hp
 	_bar(Vector2(48, 14), 120, hp, Menu.EMERALD if hp > 0.3 else Color(0.85, 0.2, 0.15))

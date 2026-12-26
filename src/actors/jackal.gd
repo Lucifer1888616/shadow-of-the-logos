@@ -58,6 +58,10 @@ func hit(dmg: float, knock: Vector3, heavy: bool) -> void:
 	if stun <= 0.0 and phase == 1:
 		level.player.toast("Armour holds - make him hit a pillar")
 	hp -= dmg * mult
+	if stun > 0.0:
+		model.flash()
+		model.freeze_t = 0.07
+		Fx.impact(level, global_position + Vector3(0, 0.8, 0), 1.3)
 	Fx.burst(level, global_position + Vector3(0, 0.5, 0), Color(1, 0.7, 0.3), 5)
 	if hp <= 0.0:
 		die()

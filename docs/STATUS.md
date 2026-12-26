@@ -9,6 +9,8 @@
 - Missions 1-3 reach their ending and every checkpoint loads safely.
 - Iron Jackal's three phases.
 - Time trial, arena, saving, loading, key rebinding.
+- Pedestrians walk, cars drive and brake for Moshe, the uppercut launches and
+  the launched enemy gets up.
 - Held and tapped jumps, early jump presses, landing rolls, smooth ledge climbs,
   camera distance against a wall.
 - Triangle counts: ordinary characters within 1,200; the hero, the Jackal and
@@ -22,7 +24,7 @@ directly. They prove the scripting, not that the fights are fun or fair.
 ## Not checked
 
 - No human playtest: feel, camera, difficulty and pacing are unjudged.
-- Animations were checked as still poses, not watched in motion.
+- Animations were checked as film strips (`tests/strips.tscn`), not watched live.
 - Frame rate on real hardware. Renders here used software OpenGL.
 - A physical controller. The Windows build on Windows.
 - How the audio sounds. It was generated and never listened to.
@@ -37,7 +39,7 @@ directly. They prove the scripting, not that the fights are fun or fair.
 - Prerendered-style cinematics and a concept art gallery.
 - Protective barriers block all damage but have no shape in the world beyond a
   cylinder; there are no environmental puzzles beyond breaking machinery.
-- Crowds and moving traffic. Streets are empty of people.
+- Dense crowds, and traffic on east-west streets. Pedestrians walk fixed loops.
 - Animations are procedural, not keyframed; no character has facial animation.
 - Voice acting. Dialogue is subtitled.
 

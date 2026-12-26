@@ -8,13 +8,14 @@ var life := 16.0
 var _t := 0.0
 
 func appear() -> MinHapi:
-	build("minhapi", 0.95)
+	_construct("minhapi", 0.95)
 	# The pair built with the body is the middle one; add one above and one below.
 	for pair in [[0.5, 2.15, 0.35], [0.36, 0.75, 0.2]]:
 		for s in [-1.0, 1.0]:
 			_extra_arm(Vector3(s * 0.2, pair[0], 0.06), Vector3(0.1, 0, s * pair[1]), s * pair[2])
 	# The central arm rises behind the crown.
 	_extra_arm(Vector3(0, 0.48, 0.17), Vector3(-0.12, 0, PI), 0.0)
+	_bake()
 	arm_l.rotation = Vector3(0.3, 0, -0.5)
 	arm_r.rotation = Vector3(0.3, 0, 0.5)
 	brighten(1.35)

@@ -2,7 +2,7 @@ class_name Enemy
 extends CharacterBody3D
 ## Ground and drone enemies. Origin at the middle of the body.
 
-enum E { IDLE, CHASE, WINDUP, STRIKE, STAGGER, BOUND, THROWN, SUSPENDED, DEAD }
+enum E { IDLE, CHASE, WINDUP, STRIKE, STAGGER, BOUND, THROWN, SUSPENDED, DEAD, DOWNED }
 
 const KINDS := {
 	"thug": {"hp": 40.0, "speed": 4.6, "dmg": 9.0, "range": 1.7, "windup": 0.5, "cloth": "thug", "bulk": 1.0},
@@ -156,6 +156,13 @@ func _physics_process(delta: float) -> void:
 			anim = "hurt"
 			if timer <= 0.0:
 				state = E.CHASE
+		E.DOWNED:
+			# On their back, then up again.
+			timer -= delta
+			anim = "ko" if timer > 0.45 else "getup"
+			if timer <= 0.0:
+				state = E.CHASE
+				cooldown = 0.5
 		E.BOUND:
 			timer -= delta
 			anim = "bound"
@@ -180,7 +187,7 @@ func _physics_process(delta: float) -> void:
 				model.position.y = 0.85
 			return
 		E.DEAD:
-			anim = "down"
+			anim = "ko"
 			timer -= delta
 			if timer <= 0.0:
 				queue_free()
@@ -225,7 +232,7 @@ func _move(move: Vector3, delta: float) -> void:
 				strafe = -strafe
 				move = Vector3.ZERO
 			var want: Vector3 = move * float(spec.speed)
-			var grip := 4.0 if state in [E.STAGGER, E.DEAD] else 14.0
+			var grip := 2.5 if state in [E.STAGGER, E.DEAD, E.DOWNED] else 14.0
 			velocity.x = lerpf(velocity.x, want.x, minf(1.0, delta * grip))
 			velocity.z = lerpf(velocity.z, want.z, minf(1.0, delta * grip))
 			velocity.y -= 22.0 * delta
@@ -254,7 +261,7 @@ func hit(dmg: float, knock: Vector3, heavy: bool) -> void:
 	var unaware := not aware
 	alert()
 	hp -= dmg * (2.0 if unaware else 1.0)
-	Fx.burst(level, global_position + Vector3(0, 0.4, 0), Color(1, 0.95, 0.7), 4, 3.0, 0.1, 0.2)
+	_impact(heavy)
 	if hp <= 0.0:
 		velocity = knock * 1.4 + Vector3(0, 4, 0)
 		die()
@@ -266,8 +273,35 @@ func hit(dmg: float, knock: Vector3, heavy: bool) -> void:
 		velocity += knock * 0.3
 		return
 	velocity = knock + Vector3(0, 3.0 if heavy else 0.5, 0)
-	state = E.STAGGER
-	timer = 0.7 if heavy else 0.4
+	if heavy and kind != "drone" and kind != "brute":
+		# Heavy blows put ordinary fighters on their backs.
+		state = E.DOWNED
+		timer = 1.35
+		facing = -knock.slide(Vector3.UP).normalized() if knock.length() > 0.5 else facing
+		if model:
+			model.play("hurt")
+	else:
+		state = E.STAGGER
+		timer = 0.7 if heavy else 0.4
+		if model:
+			# Restart the flinch even if already reeling.
+			model.play("idle")
+
+## The white blink, the freeze and the star that sell a hit.
+func _impact(heavy: bool) -> void:
+	Fx.impact(level, global_position + Vector3(0, 0.5, 0), 1.4 if heavy else 0.8)
+	Fx.burst(level, global_position + Vector3(0, 0.4, 0), Color(1, 0.95, 0.7), 4, 3.0, 0.1, 0.2)
+	if model:
+		model.flash()
+		model.freeze_t = 0.1 if heavy else 0.06
+
+## Sent into the air by an uppercut.
+func launch() -> void:
+	if is_dead() or state == E.SUSPENDED or kind == "brute":
+		return
+	velocity = Vector3(0, 10.0, 0)
+	state = E.DOWNED
+	timer = 1.7
 
 func bind() -> void:
 	if is_dead() or state == E.SUSPENDED:

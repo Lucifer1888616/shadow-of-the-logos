@@ -789,6 +789,10 @@ func attack(kind: String) -> void:
 			# Against a restrained foe, a heavy blow becomes a throw.
 			if is_instance_valid(target) and target.is_bound() and global_position.distance_to(target.global_position) < 2.6:
 				_begin("throw", 0.35, 0.18)
+			elif combo >= 2 and combo_t > 0.0:
+				# Heavy after two quick blows: an uppercut that launches.
+				_begin("uppercut", 0.42, 0.18)
+				combo = 0
 			else:
 				_begin("heavy", 0.5, 0.24)
 		"air":
@@ -829,7 +833,7 @@ func _act(delta: float) -> void:
 				act_done = true
 				_resolve_hit()
 	move_and_slide()
-	if pressed("light") and act in ["punch1", "punch2", "kick"]:
+	if pressed("light") and act in ["punch1", "punch2", "kick", "uppercut"]:
 		queued = "light"
 	if pressed("heavy") and act in ["punch1", "punch2", "kick"]:
 		queued = "heavy"
@@ -850,6 +854,14 @@ func _resolve_hit() -> void:
 			strike(2.3, 0.1, 16.0 * bonus, 7.0, true)
 		"heavy":
 			strike(2.4, 0.2, 24.0 * bonus, 9.0, true)
+		"uppercut":
+			if strike(2.3, 0.2, 18.0 * bonus, 1.0, true):
+				note("uppercut")
+				for n in get_tree().get_nodes_in_group("enemy"):
+					var e := n as Enemy
+					var rel := e.global_position - global_position
+					if rel.length() < 2.6 + e.girth and rel.slide(Vector3.UP).normalized().dot(facing) > 0.2:
+						e.launch()
 		"throw":
 			var e := nearest_enemy(2.8, facing, -0.2)
 			if e:
@@ -881,6 +893,7 @@ func strike(reach: float, min_dot: float, dmg: float, knock: float, heavy: bool)
 			b.hit(dmg)
 			any = true
 	if any:
+		model.freeze_t = 0.08 if heavy else 0.045
 		Sfx.play("heavy" if heavy else "punch")
 		rig.shake = 0.5 if heavy else 0.2
 		Fx.burst(level, global_position + facing * 1.0 + Vector3(0, 0.3, 0), Color(1.0, 0.85, 0.4), 6, 4.0, 0.14, 0.22)

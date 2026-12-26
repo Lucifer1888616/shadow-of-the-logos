@@ -27,6 +27,35 @@ static func burst(parent: Node, at: Vector3, color: Color, n := 8, spd := 3.0, s
 		parent.add_child(p)
 		p.global_position = at
 
+## A four-pointed star that snaps open where a blow lands.
+class Star extends Node3D:
+	var life := 0.14
+	var age := 0.0
+	var size := 1.0
+	func _ready() -> void:
+		var m := Mats.color(Color(1.0, 0.92, 0.55), 1.0)
+		for k in 2:
+			var ray := MeshKit.inst(MeshKit.hexa([
+				Vector3(-0.001, 0.55, -0.001), Vector3(0.001, 0.55, -0.001), Vector3(0.001, 0.55, 0.001), Vector3(-0.001, 0.55, 0.001),
+				Vector3(-0.07, 0, -0.07), Vector3(0.07, 0, -0.07), Vector3(0.07, 0, 0.07), Vector3(-0.07, 0, 0.07)]), m, Vector3.ZERO, self)
+			var back := MeshKit.inst(ray.mesh, m, Vector3.ZERO, self)
+			ray.rotation = Vector3(0, 0, k * PI * 0.5 + PI * 0.25)
+			back.rotation = Vector3(0, 0, k * PI * 0.5 + PI * 1.25)
+	func _process(delta: float) -> void:
+		age += delta
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			global_basis = cam.global_basis
+		scale = Vector3.ONE * size * (0.5 + age / life)
+		if age >= life:
+			queue_free()
+
+static func impact(parent: Node, at: Vector3, size := 1.0) -> void:
+	var s := Star.new()
+	s.size = size
+	parent.add_child(s)
+	s.global_position = at
+
 ## A black, three-sided strand with emerald highlights between two moving points.
 class Strand extends MeshInstance3D:
 	var im := ImmediateMesh.new()

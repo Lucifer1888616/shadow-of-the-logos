@@ -40,6 +40,44 @@ func build() -> void:
 	for i in 6:
 		health(roofs[(i * 11 + 5) % roofs.size()] + Vector3(-4, 0.8, 4))
 	finish()
+	_living(edge)
+
+## People and traffic are added after the static city is baked.
+func _living(edge: float) -> void:
+	if quarter:
+		# Families at the market.
+		for k in 9:
+			var x := -24.0 + k * 6.0
+			_walker([Vector3(x, 0.02, 33.0 + (k % 3)), Vector3(x + 9.0, 0.02, 34.0), Vector3(x + 7.0, 0.02, 41.0), Vector3(x - 2.0, 0.02, 40.0)], k)
+		return
+	var half := BLOCK * 0.5 + 0.9
+	var k := 0
+	for i in range(-2, 2):
+		for j in range(-2, 2):
+			var c := Vector3((i + 0.5) * PITCH, 0.02, (j + 0.5) * PITCH)
+			var loop := [c + Vector3(-half, 0, -half), c + Vector3(half, 0, -half), c + Vector3(half, 0, half), c + Vector3(-half, 0, half)]
+			if k % 2 == 0:
+				loop.reverse()
+			_walker(loop, k)
+			k += 1
+	# Traffic on the north-south streets only, so that lanes never cross.
+	for street in [-PITCH, 0.0, PITCH]:
+		for lane in [[-2.2, -1.0], [1.6, 1.0]]:
+			var car := Traffic.Car.new()
+			car.level = self
+			car.heading = lane[1]
+			car.edge = edge - 4.0
+			car.speed = rng.randf_range(8.0, 11.0)
+			car.position = Vector3(street + lane[0], 0.0, rng.randf_range(-80, 80))
+			add_child(car)
+
+func _walker(loop: Array, k: int) -> void:
+	var walker := Traffic.Pedestrian.new()
+	walker.level = self
+	walker.path = loop
+	walker.at = (k + 1) % loop.size()
+	walker.position = loop[k % loop.size()]
+	add_child(walker)
 
 func roofs_height_at(p: Vector3) -> float:
 	for r in roofs:

@@ -348,7 +348,7 @@ func settings_menu(back: Callable) -> void:
 func controls_menu(back: Callable) -> void:
 	var help := {
 		"move_forward": "Move. On a wall, climb.", "jump": "Jump. On a wall, leap off; holding Up, burst upward.",
-		"light": "Punch combo. In the air, dive kick.", "heavy": "Kick. In the air, ground slam. Throws a bound foe.",
+		"light": "Punch combo. In the air, dive kick.", "heavy": "Kick. After two punches, uppercut. In the air, slam. Throws a bound foe.",
 		"dodge": "Dodge; during a warning it opens a counter. Lets go of walls.", "sprint": "Run. On walls, wall run.",
 		"swing": "Hold in the air to swing. Jump reels in.", "zip": "Pull yourself to what you aim at.",
 		"shot": "Bind an enemy or strike machinery.", "yank": "Pull enemies or distant objects.",

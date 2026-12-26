@@ -14,6 +14,7 @@
 | `src/actors/minhapi.gd` | The seven-armed vision |
 | `src/actors/` (rest) | Enemy AI, Iron Jackal, projectiles |
 | `src/world/props.gd` | Vehicles, street furniture, water towers, drone |
+| `src/world/traffic.gd` | Pedestrians and moving cars |
 | `src/world/level.gd` | `block()` geometry merged per texture and region, baked light and shadows |
 | `src/world/city.gd`, `undercroft.gd` | The three levels |
 | `src/missions/missions.gd` | Mission data |
@@ -39,7 +40,8 @@ Raise `BUILT` and add the mission to `tests/test.gd`'s loop (automatic up to `BU
 
 ## Enemies
 
-Thug (melee), gunner (ranged, keeps distance), brute (ignores light blows unless
+Heavy blows and the uppercut (heavy after two light blows) knock thugs and
+gunners down. Thug (melee), gunner (ranged, keeps distance), brute (ignores light blows unless
 bound), drone (flies). At most two wind up at once. They steer directly and stop
 at ledges; there is no navigation mesh.
 
@@ -47,5 +49,6 @@ at ledges; there is no navigation mesh.
 
 Each outfit is one 256x256 atlas (`assets/tex/body_*.png`, drawn by
 `tools/make_textures.py`); the atlas layout is documented there and mirrored by
-the `Rect2` constants in `humanoid.gd`. To add a character, paint an atlas and
+the `Rect2` constants in `humanoid.gd`. Parts are welded at build time into one
+skinned mesh; parts marked `soft` bend across neighbouring joints. To add a character, paint an atlas and
 list its gear in `Humanoid.GEAR`.

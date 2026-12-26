@@ -51,7 +51,7 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
-	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_combat, test_traversal, test_missions, test_boss, test_challenges, test_saves]:
+	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_traversal, test_missions, test_boss, test_challenges, test_saves]:
 		print("== ", t.get_method())
 		await t.call()
 	print("\n%d checks, %d failures" % [checks, fails])
@@ -251,6 +251,25 @@ func arena() -> void:
 	await frames(20)
 	P().facing = Vector3(0, 0, -1)
 
+func test_streets() -> void:
+	await start("trial")
+	var walkers: Array = main.level.find_children("*", "", true, false).filter(func(n): return n is Traffic.Pedestrian)
+	var cars: Array = get_tree().get_nodes_in_group("traffic")
+	ok(walkers.size() >= 12 and cars.size() == 6, "%d pedestrians and %d cars" % [walkers.size(), cars.size()])
+	var a: Vector3 = walkers[0].position
+	var z: float = cars[0].position.z
+	await frames(90)
+	ok(walkers[0].position.distance_to(a) > 1.0 and absf(cars[0].position.z - z) > 3.0, "they move")
+	# Stand in a lane; the car must stop short.
+	var car: Traffic.Car = cars[0]
+	car.position.z = 0.0 - car.heading * 20.0
+	P().teleport(Vector3(car.position.x, 0.1, 0.0 + 17.0), 0.0)
+	car.position.z = 17.0 - car.heading * 16.0
+	var full := P().hp
+	await frames(240)
+	ok(absf(car.position.z - 17.0) > 2.4 and P().hp == full and absf(P().global_position.x - car.position.x) < 0.5,
+		"a car brakes for Moshe (gap %.1f m)" % absf(car.position.z - 17.0))
+
 func test_combat() -> void:
 	await arena()
 	var e := dummy("thug")
@@ -276,6 +295,25 @@ func test_combat() -> void:
 	await tap("light")
 	await frames(12)
 	ok(e.hp < hp and e.state != Enemy.E.STAGGER, "brute shrugs off a light blow")
+	await arena()
+	e = dummy("thug")
+	e.hp = 999.0
+	e.facing = Vector3(0, 0, 1)
+	e.alert()
+	e.cooldown = 30.0
+	for i in 2:
+		await tap("light")
+		await frames(14)
+	await tap("heavy")
+	var rose := 0.0
+	var y0 := e.global_position.y
+	for i in 30:
+		await get_tree().physics_frame
+		rose = maxf(rose, e.global_position.y - y0)
+	ok(P().stats.has("uppercut") and rose > 1.0, "uppercut launches (%.1f m)" % rose)
+	ok(e.state == Enemy.E.DOWNED, "launched enemy is down")
+	await frames(120)
+	ok(e.state != Enemy.E.DOWNED, "and gets up again")
 	await arena()
 	e = dummy("thug")
 	await tap("interact")

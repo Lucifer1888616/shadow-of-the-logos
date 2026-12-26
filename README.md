@@ -23,6 +23,7 @@ press F5. No ready-made builds are published here. To make your own, see
 | Swing (hold in the air; Jump reels in) | E | right trigger |
 | Zip to what you aim at | F | left trigger |
 | Punch / heavy (air: dive kick / slam) | left / right mouse, J / K | X / Y |
+| Uppercut (launches) | two punches, then heavy | X X Y |
 | Dodge, counter, let go of a wall | Q | B |
 | Run, wall run | Shift | left stick click |
 | Bind (shot) / pull (yank) | R / T | RB / LB |
@@ -49,6 +50,7 @@ tests/run.sh
 Screenshots (needs a display, or `xvfb-run`):
 `godot --path . --rendering-driver opengl3 tests/shots.tscn -- /some/folder`
 
+To see movement as film strips, run `tests/strips.tscn` the same way.
 To look over every model and pose:
 `godot --path . --rendering-driver opengl3 tests/models.tscn -- /some/folder`
 
