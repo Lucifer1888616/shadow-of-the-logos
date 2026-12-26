@@ -14,13 +14,13 @@ const RESOLUTIONS := {
 }
 const DIFFICULTY := ["Seeker", "Disciple", "Prophet"]
 const COSTUMES := [
-	{"id": "suit", "name": "Emerald Vigil", "need": 0, "how": "Default"},
+	{"id": "suit", "name": "Ganja Man", "need": 0, "how": "Default"},
 	{"id": "unmasked", "name": "Unmasked Moshe", "need": 1, "how": "Finish mission 1"},
-	{"id": "suit_classic", "name": "Classic Prophet", "need": 2, "how": "Finish mission 2"},
-	{"id": "suit_emerald", "name": "Emerald Guardian", "need": 3, "how": "Finish mission 3"},
-	{"id": "suit_obsidian", "name": "Obsidian Phantom", "scrolls": 8, "how": "Find 8 scrolls"},
-	{"id": "suit_kemetic", "name": "Kemetic Ceremonial", "scrolls": 16, "how": "Find 16 scrolls"},
-	{"id": "suit_pleiadian", "name": "Pleiadian Armor", "trial": true, "how": "Beat the time trial target"},
+	{"id": "suit_classic", "name": "Old Grower", "need": 2, "how": "Finish mission 2"},
+	{"id": "suit_emerald", "name": "Sativa Guardian", "need": 3, "how": "Finish mission 3"},
+	{"id": "suit_obsidian", "name": "Purple Kush Phantom", "scrolls": 8, "how": "Find 8 scrolls"},
+	{"id": "suit_kemetic", "name": "Hemp Linen Vestments", "scrolls": 16, "how": "Find 16 scrolls"},
+	{"id": "suit_pleiadian", "name": "Pleiadian Grow Armor", "trial": true, "how": "Beat the time trial target"},
 ]
 
 var settings := {

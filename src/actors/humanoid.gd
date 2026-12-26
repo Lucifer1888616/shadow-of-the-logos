@@ -20,14 +20,14 @@ const DARK := Rect2(0.945, 0.91, 0.04, 0.08)
 
 ## What each outfit wears over the body.
 const GEAR := {
-	"suit": ["hair", "bracers", "sash"], "unmasked": ["hair", "bracers", "sash"],
-	"suit_classic": ["hood", "bracers", "sash"], "suit_emerald": ["hair", "bracers", "pauldrons", "sash"],
-	"suit_pleiadian": ["helm", "bracers", "pauldrons"], "suit_kemetic": ["nemes", "bracers", "collar", "sash"],
-	"suit_obsidian": ["hood", "bracers", "pauldrons"],
+	"suit": ["hemp", "hair", "bracers", "sash"], "unmasked": ["hemp", "hair", "bracers", "sash"],
+	"suit_classic": ["hemp", "hood", "bracers", "sash"], "suit_emerald": ["hemp", "hair", "bracers", "pauldrons", "sash"],
+	"suit_pleiadian": ["hemp", "helm", "bracers", "pauldrons"], "suit_kemetic": ["hemp", "nemes", "bracers", "collar", "sash"],
+	"suit_obsidian": ["hemp", "hood", "bracers", "pauldrons"],
 	"civ_coat": ["tails", "hair"], "civ_red": ["longhair"],
 	"thug": ["beanie", "tails"], "gunner": ["hair", "tails", "pistol"], "brute": ["pauldrons", "bracers"],
 	"jackal": ["jackal", "pauldrons", "bracers", "pack", "cannon"], "civ": ["cap"],
-	"minhapi": ["longhair", "collar", "skirt", "atef", "bracers"],
+	"minhapi": ["garland", "longhair", "collar", "skirt", "atef", "bracers"],
 }
 
 var hips: Node3D
@@ -267,6 +267,21 @@ func _dress(gear: Array) -> void:
 				for s in [-1.0, 1.0]:
 					_taper(head, Vector4(0.006, 0.56, 0.008, 0.02), Vector4(0.035, 0.3, 0.035, 0.0), ACCENT, s * 0.08)
 				_taper(head, Vector4(0.045, 0.19, 0.06, -0.15), Vector4(0.035, 0.1, 0.075, -0.155), ACCENT)
+			"hemp":
+				# Coils of hemp rope at the hip, and a leaf on each shoulder.
+				for k in 3:
+					var y := -0.02 - k * 0.028
+					_tube(hips, [[y + 0.014, 0.062, 0.03], [y - 0.01, 0.07, 0.035]], 6, DARK if k == 1 else ACCENT, 1.0, Vector3(0.16 * b, -0.07, -0.05), false, false)
+				for s in [-1.0, 1.0]:
+					var lf := Basis(Vector3.RIGHT, 0.15) * Basis(Vector3.BACK, -s * 1.15)
+					_add(torso, _turned(Props.leaf_mesh(0.17, ACCENT), lf), Vector3(s * 0.17 * b, 0.485, -0.115))
+			"garland":
+				# A wreath of her leaf on the breast and in the crown.
+				for k in 5:
+					var a := (k - 2) * 0.46
+					_add(torso, _turned(Props.leaf_mesh(0.1, PELVIS if k % 2 else ACCENT), Basis(Vector3.BACK, PI + a * 0.6)), Vector3(sin(a) * 0.2, 0.47 - cos(a) * 0.09, -0.175))
+				for s in [-1.0, 1.0]:
+					_add(head, _turned(Props.leaf_mesh(0.14, ACCENT), Basis(Vector3.BACK, -s * 0.8)), Vector3(s * 0.11, 0.3, -0.12))
 			"collar":
 				_tube(torso, [[0.565, 0.085, 0.08], [0.5, 0.2, 0.128, -0.012], [0.43, 0.248, 0.162, -0.018]], 8, ACCENT, b, Vector3.ZERO, false, false)
 			"sash":
@@ -289,6 +304,12 @@ func _dress(gear: Array) -> void:
 				_tube(head, [[0.68, 0.03, 0.03], [0.64, 0.048, 0.048], [0.56, 0.042, 0.042], [0.42, 0.085, 0.085], [0.3, 0.095, 0.1]], 8, PELVIS)
 				for s in [-1.0, 1.0]:
 					_taper(head, Vector4(0.02, 0.66, 0.012, 0.01), Vector4(0.032, 0.3, 0.016, 0.01), ACCENT, s * 0.105)
+
+## A copy of a mesh with a rotation baked in.
+func _turned(mesh: ArrayMesh, basis: Basis) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.append_from(mesh, 0, Transform3D(basis, Vector3.ZERO))
+	return st.commit()
 
 ## Lifts a figure out of dark backgrounds, as the hero of the age was lit.
 func brighten(k: float) -> void:

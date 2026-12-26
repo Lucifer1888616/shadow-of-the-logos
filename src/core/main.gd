@@ -218,7 +218,7 @@ func title_menu() -> void:
 		["Settings", func(): settings_menu(title_menu)],
 		["Quit", func(): get_tree().quit()],
 	])
-	menu.open("SHADOW OF THE LOGOS", items, Callable(), "The Pleiadian Wars")
+	menu.open("GANJA MAN", items, Callable(), "The Pleiadian Wars: Shadow of the Logos")
 
 func difficulty_menu() -> void:
 	var items := []
@@ -335,7 +335,7 @@ func settings_menu(back: Callable) -> void:
 		["Texture warping: %s" % pct.call(s.affine), func(): cycle.call("affine", [0.0, 0.4, 0.75, 1.0])],
 		["Dithering: %s" % pct.call(s.dither), func(): cycle.call("dither", [0.0, 0.5, 1.0])],
 		["Swinging: %s" % ("Assisted" if s.assisted_swing else "Physical"), func(): cycle.call("assisted_swing", [true, false]),
-			"Assisted: the filament finds the sky when no wall is near, and pushes you along."],
+			"Assisted: the rope finds the sky when no wall is near, and pushes you along."],
 		["Music: %s" % pct.call(s.music), func(): cycle.call("music", [0.0, 0.35, 0.7, 1.0])],
 		["Sound: %s" % pct.call(s.sfx), func(): cycle.call("sfx", [0.0, 0.45, 0.9, 1.0])],
 		["Mouse speed: %s" % pct.call(s.mouse), func(): cycle.call("mouse", [0.5, 1.0, 1.5, 2.0])],
@@ -350,9 +350,9 @@ func controls_menu(back: Callable) -> void:
 		"move_forward": "Move. On a wall, climb.", "jump": "Jump. On a wall, leap off; holding Up, burst upward.",
 		"light": "Punch combo. In the air, dive kick.", "heavy": "Kick. After two punches, uppercut. In the air, slam. Throws a bound foe.",
 		"dodge": "Dodge; during a warning it opens a counter. Lets go of walls.", "sprint": "Run. On walls, wall run.",
-		"swing": "Hold in the air to swing. Jump reels in.", "zip": "Pull yourself to what you aim at.",
+		"swing": "Hold in the air to swing on your rope. Jump reels in.", "zip": "Pull yourself to what you aim at.",
 		"shot": "Bind an enemy or strike machinery.", "yank": "Pull enemies or distant objects.",
-		"barrier": "Filament barrier.", "interact": "Takedown, suspend, finisher, next line.", "lock": "Lock on.",
+		"barrier": "A woven hemp barrier.", "interact": "Takedown, suspend, finisher, next line.", "lock": "Lock on.",
 	}
 	var items := []
 	for a in Game.ACTIONS:

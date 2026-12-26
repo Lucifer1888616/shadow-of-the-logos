@@ -92,7 +92,7 @@ func _ready() -> void:
 	shadow = MeshKit.inst(q, Mats.get_mat("white", false, Color(0, 0, 0, 0.55)), Vector3.ZERO, self)
 	shadow.top_level = true
 	barrier = MeshKit.inst(MeshKit.prism(Vector2(1.1, 1.1), Vector2(1.1, 1.1), 2.1, 8, false),
-		Mats.get_mat("white", false, Color(0.03, 0.12, 0.09, 0.45)), Vector3(0, 1.1, 0), self)
+		Mats.get_mat("white", false, Color(0.22, 0.55, 0.12, 0.45)), Vector3(0, 1.1, 0), self)
 	barrier.visible = false
 
 func set_costume(id: String) -> void:
@@ -680,7 +680,7 @@ func shoot() -> void:
 	if not has_filament:
 		return
 	if energy < 12.0:
-		toast("Not enough filament")
+		toast("Not enough rope")
 		return
 	energy -= 12.0
 	var target := lock_target if is_instance_valid(lock_target) else nearest_enemy(22.0, rig.forward(), 0.5)
@@ -705,7 +705,7 @@ func yank() -> void:
 	if not has_filament:
 		return
 	if energy < 14.0:
-		toast("Not enough filament")
+		toast("Not enough rope")
 		return
 	var target: Enemy = lock_target if is_instance_valid(lock_target) else nearest_enemy(20.0, rig.forward(), 0.5)
 	if is_instance_valid(target):

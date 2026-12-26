@@ -36,7 +36,7 @@ func bind() -> void:
 		level.player.toast("Overload interrupted!")
 		level.player.note("boss_interrupt")
 	else:
-		level.player.toast("He tears the filament apart")
+		level.player.toast("He tears the rope apart")
 
 func yanked(_p: Player) -> void:
 	level.player.toast("Too heavy to pull")

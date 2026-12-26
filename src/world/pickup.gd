@@ -1,6 +1,6 @@
 class_name Pickup
 extends Node3D
-## Scrolls, health ankhs and quest objects; all can be retrieved by filament.
+## Scrolls, healing buds and quest objects; all can be retrieved by rope.
 
 var kind := "health"
 var id := ""
@@ -15,13 +15,18 @@ func _ready() -> void:
 			for y in [0.25, -0.25]:
 				MeshKit.inst(MeshKit.box(Vector3(0.24, 0.07, 0.24)), Mats.color(Color(0.1, 0.8, 0.5), 0.8), Vector3(0, y, 0), self)
 		"health":
-			var m := Mats.color(Color(0.3, 1.0, 0.55), 0.8)
-			MeshKit.inst(MeshKit.box(Vector3(0.1, 0.4, 0.1)), m, Vector3(0, -0.12, 0), self)
-			MeshKit.inst(MeshKit.box(Vector3(0.34, 0.09, 0.09)), m, Vector3(0, 0.06, 0), self)
-			MeshKit.inst(MeshKit.prism(Vector2(0.12, 0.05), Vector2(0.12, 0.05), 0.2), m, Vector3(0, 0.32, 0), self)
+			# A flowering bud of the sacred herb.
+			var bud := Mats.color(Color(0.55, 0.85, 0.3), 0.8)
+			MeshKit.inst(MeshKit.loft([[0.3, 0.02, 0.02], [0.14, 0.14, 0.14], [-0.04, 0.12, 0.12], [-0.14, 0.02, 0.02]], 7), bud, Vector3.ZERO, self)
+			for k in 3:
+				var leaf := MeshKit.inst(Props.leaf_mesh(0.32), Mats.color(Color(0.3, 0.75, 0.2), 0.7), Vector3(0, -0.1, 0), self)
+				leaf.rotation = Vector3(-1.2, k * TAU / 3.0, 0)
 		"relic":
-			MeshKit.inst(MeshKit.prism(Vector2(0.02, 0.02), Vector2(0.35, 0.35), 0.4, 4, false), Mats.color(Color(0.5, 1.0, 0.9), 0.9), Vector3(0, 0.4, 0), self)
-			MeshKit.inst(MeshKit.prism(Vector2(0.35, 0.35), Vector2(0.02, 0.02), 0.4, 4, false), Mats.color(Color(0.2, 0.8, 0.7), 0.9), Vector3.ZERO, self)
+			# The First Seed, in a husk of light.
+			MeshKit.inst(MeshKit.loft([[0.8, 0.01, 0.01], [0.6, 0.2, 0.2], [0.3, 0.28, 0.28], [0.02, 0.05, 0.05]], 8), Mats.color(Color(0.95, 0.85, 0.4), 0.9), Vector3.ZERO, self)
+			for k in 5:
+				var leaf := MeshKit.inst(Props.leaf_mesh(0.55), Mats.color(Color(0.3, 0.85, 0.3), 0.9), Vector3(0, 0.05, 0), self)
+				leaf.rotation = Vector3(-0.9, k * TAU / 5.0, 0)
 
 func _process(delta: float) -> void:
 	_t += delta

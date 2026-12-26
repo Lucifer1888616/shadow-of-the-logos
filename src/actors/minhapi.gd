@@ -1,7 +1,8 @@
 class_name MinHapi
 extends Humanoid
 ## The Goddess as she appears in a vision: emerald skin, white linen, the Atef
-## crown and exactly seven arms - three symmetrical pairs and one central.
+## crown, a wreath of her seven-leaved herb and exactly seven arms - three
+## symmetrical pairs and one central.
 
 var extra: Array[Node3D] = []
 var life := 16.0

@@ -29,6 +29,11 @@ directly. They prove the scripting, not that the fights are fun or fair.
 - A physical controller. The Windows build on Windows.
 - How the audio sounds. It was generated and never listened to.
 
+## Distribution
+
+The game presents cannabis favourably and centrally. Expect a mature age rating,
+and check each store's and country's rules on drug content before release.
+
 ## Missing from the brief
 
 - Missions 4-20 and five of the six bosses.

@@ -56,38 +56,64 @@ static func impact(parent: Node, at: Vector3, size := 1.0) -> void:
 	parent.add_child(s)
 	s.global_position = at
 
-## A black, three-sided strand with emerald highlights between two moving points.
+## Cannabis rope: two braided cords of hemp, sprouting leaves, between two moving points.
 class Strand extends MeshInstance3D:
+	const HEMP := Color(0.72, 0.62, 0.32)
+	const VINE := Color(0.26, 0.56, 0.16)
+	const LEAF := Color(0.34, 0.74, 0.22)
 	var im := ImmediateMesh.new()
 	var t := 0.0
 	func _init() -> void:
 		mesh = im
 		material_override = Mats.get_mat("white", false)
 		top_level = true
+
+	func _tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+		for v in [a, b, c, c, b, a]:
+			im.surface_set_normal(Vector3.UP)
+			im.surface_set_uv(Vector2.ZERO)
+			im.surface_set_color(col)
+			im.surface_add_vertex(v)
+
 	func draw(a: Vector3, b: Vector3, slack := 0.0) -> void:
 		t += 0.016
 		im.clear_surfaces()
 		var d := b - a
-		if d.length() < 0.05:
+		var length := d.length()
+		if length < 0.05:
 			return
-		var side := d.normalized().cross(Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT).normalized()
-		var up := side.cross(d.normalized())
-		var segs := 8
-		var pts: Array[Vector3] = []
-		for i in segs + 1:
-			var f := float(i) / segs
-			var wob := sin(f * 14.0 + t * 30.0) * 0.05 * sin(f * PI)
-			pts.append(a + d * f + side * wob + Vector3.DOWN * slack * sin(f * PI))
+		var dir := d / length
+		var side := dir.cross(Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT).normalized()
+		var up := side.cross(dir)
+		var segs := clampi(int(length * 2.5), 8, 44)
+		var centre := func(f: float) -> Vector3:
+			var wob := sin(f * 14.0 + t * 30.0) * 0.035 * sin(f * PI)
+			return a + d * f + side * wob + Vector3.DOWN * slack * sin(f * PI)
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in segs:
-			var r := 0.035 + 0.015 * sin(i * 2.3 + t * 20.0)
-			var ring := [side, -side * 0.5 + up * 0.87, -side * 0.5 - up * 0.87]
-			for k in 3:
-				var col := Color(0.1, 0.75, 0.45) if k == 1 and i % 2 == 0 else Color(0.02, 0.03, 0.03)
-				var q := [pts[i] + ring[k] * r, pts[i] + ring[(k + 1) % 3] * r, pts[i + 1] + ring[(k + 1) % 3] * r, pts[i + 1] + ring[k] * r]
-				for v in [0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0]:
-					im.surface_set_normal(Vector3.UP)
-					im.surface_set_uv(Vector2.ZERO)
-					im.surface_set_color(col)
-					im.surface_add_vertex(q[v])
+		for cord in 2:
+			var last: Vector3 = centre.call(0.0)
+			for i in range(1, segs + 1):
+				var f := float(i) / segs
+				var turn := f * length * 4.2 + cord * PI
+				var p: Vector3 = centre.call(f) + (side * cos(turn) + up * sin(turn)) * 0.032 * minf(1.0, sin(f * PI) * 4.0)
+				var col := HEMP if cord == 0 else VINE
+				if i % 2 == 0:
+					col = col.darkened(0.25)
+				for axis in [side, up]:
+					var w: Vector3 = axis * 0.026
+					_tri(last - w, last + w, p + w, col)
+					_tri(last - w, p + w, p - w, col)
+				last = p
+		# Leaves along the rope, alternating sides.
+		var count := int(length / 1.3)
+		for k in count:
+			var f := (k + 0.6) / (count + 0.2)
+			var at: Vector3 = centre.call(f)
+			var out := (side if k % 2 == 0 else -side) + up * (0.5 if k % 3 == 0 else -0.3)
+			out = out.normalized()
+			for blade in [[-0.7, 0.2], [0.0, 0.3], [0.7, 0.2]]:
+				var tip: Vector3 = out.rotated(dir, 0.0) * cos(blade[0]) + dir * sin(blade[0])
+				var across := tip.cross(up).normalized() * 0.04
+				_tri(at, at + tip * blade[1] * 0.5 + across, at + tip * blade[1], LEAF)
+				_tri(at, at + tip * blade[1], at + tip * blade[1] * 0.5 - across, LEAF)
 		im.surface_end()

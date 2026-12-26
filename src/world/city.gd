@@ -39,8 +39,31 @@ func build() -> void:
 		scroll("%s%d" % ["q" if quarter else "c", i], roofs[idx] + Vector3(3, 1.0, -3))
 	for i in 6:
 		health(roofs[(i * 11 + 5) % roofs.size()] + Vector3(-4, 0.8, 4))
+	_gardens()
 	finish()
 	_living(edge)
+
+## The sacred herb: rooftop gardens all over town, and the temple's own.
+func _gardens() -> void:
+	for k in range(0, roofs.size(), 3):
+		var at := roofs[k]
+		if at.y > 15.0 and quarter:
+			continue
+		for i in 4:
+			Props.cannabis(decor(), at + Vector3(-5.5 + i * 1.2, 0, 6.0), rng.randf_range(1.0, 1.7))
+	if not quarter:
+		return
+	for k in 16:
+		var a := TAU * k / 16.0
+		# Leave the four approaches to the courtyard open.
+		if k % 4 != 0:
+			Props.cannabis(decor(), Vector3(cos(a) * 21.5, 0, sin(a) * 21.5), rng.randf_range(1.6, 2.4))
+	for x in [-9.0, -6.0, 6.0, 9.0]:
+		Props.cannabis(decor(), Vector3(x, 0, -19.5), 2.6)
+	# Harvest bundles on the market stalls.
+	for k in 6:
+		for i in 2:
+			Props.cannabis(decor(), Vector3(-23.0 + k * 9.0 + i * 1.8, 0.95, 30.0), 0.55)
 
 ## People and traffic are added after the static city is baked.
 func _living(edge: float) -> void:
@@ -131,7 +154,7 @@ func _roof_props(at: Vector3, size: Vector2) -> void:
 			Props.water_tower(decor(), p)
 			_solid_box(p + Vector3(0, 4.2, 0), Vector3(3.3, 3.6, 3.3))
 		1:  # billboard
-			var tex: String = ["bill_video", "bill_phone", "bill_cafe", "bill_meridian", "bill_news"][rng.randi() % 5]
+			var tex: String = ["bill_video", "bill_phone", "bill_cafe", "bill_meridian", "bill_news", "bill_herb"][rng.randi() % 6]
 			var p := at + Vector3(0, 0, -size.y * 0.5 + 2.0)
 			block(p + Vector3(0, 4.0, 0), Vector3(10, 5, 0.5), "metal", 4.0)
 			for x in [-4.0, 4.0]:
@@ -213,11 +236,11 @@ func _street_life() -> void:
 			elif (i + j) % 3 == 0:  # newspaper box
 				deco(Vector3(0.6, 1.1, 0.5), p + Vector3(0, 0.55, 3), Mats.color(Color(0.65, 0.12, 0.1)))
 	# Shop fronts.
-	var shops := ["bill_cafe", "bill_video", "bill_phone", "bill_news"]
+	var shops := ["bill_cafe", "bill_video", "bill_herb", "bill_phone", "bill_news"]
 	for k in 14:
 		var r := roofs[(k * 5 + 1) % roofs.size()]
 		var side := 1.0 if k % 2 == 0 else -1.0
-		sign_quad(shops[k % 4], Vector3(r.x, 3.2, r.z + side * (BLOCK * 0.5 + 0.06)), Vector2(6, 3), 0.0 if side > 0 else PI)
+		sign_quad(shops[k % 5], Vector3(r.x, 3.2, r.z + side * (BLOCK * 0.5 + 0.06)), Vector2(6, 3), 0.0 if side > 0 else PI)
 
 func _railway(edge: float) -> void:
 	block(Vector3(0, 8.0, 0), Vector3(edge * 2, 0.8, 5.0), "metal", 4.0)

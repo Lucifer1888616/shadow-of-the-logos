@@ -14,7 +14,7 @@ func build() -> void:
 		for x in [-14.0, 14.0]:
 			lights.append([Vector3(x, 5, z), Color(1.0, 0.55, 0.2), 14.0])
 			deco(Vector3(0.3, 0.7, 0.3), Vector3(x + signf(x) * 0.8, 4.6, z), Mats.color(Color(1, 0.7, 0.25), 1.0))
-	lights.append([Vector3(0, 12, 6), Color(0.2, 0.9, 0.7), 12.0])
+	lights.append([Vector3(0, 12, 6), Color(0.3, 0.9, 0.35), 12.0])
 	lights.append([Vector3(0, 6, -10), Color(0.25, 0.3, 0.9), 22.0])
 	lights.append([Vector3(0, 15, -56), Color(0.9, 0.8, 0.6), 14.0])
 	# Shell.
@@ -54,6 +54,15 @@ func build() -> void:
 	scroll("u2", Vector3(13, 1.0, -46))
 	health(Vector3(-12, 0.8, -28))
 	health(Vector3(12, 0.8, -44))
+	# The temple's growing beds, under lamps that have burned for a long time.
+	for x in [-14.0, -12.2, -10.4, 10.4, 12.2, 14.0]:
+		for z in [31.0, 28.5, 24.0, 21.0, 15.0, 12.5]:
+			Props.cannabis(decor(), Vector3(x, 0, z), 2.0 + fmod(absf(x * 3.0 + z), 0.8))
+	for x in [-14.0, -12.0, 12.0, 14.0]:
+		for z in [-27.0, -35.0, -45.0]:
+			Props.cannabis(decor(), Vector3(x, 0, z), 1.8)
+	for x in [-6.0, -3.0, 3.0, 6.0]:
+		Props.cannabis(decor(), Vector3(x, 9.0, 4.8), 1.2)
 	spawn = Vector3(0, 0.1, 30)
 	spawn_yaw = 0.0
 	points["relic"] = Vector3(0, 9.0, 6)

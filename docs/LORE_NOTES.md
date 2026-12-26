@@ -14,6 +14,15 @@ repository. The Monad-Logos Framework volumes themselves were not available.
 | Voss | Elyra Voss, a Commonwealth operative | Dr. Elias Voss keeps the brief's name; no relation is stated |
 | Moshe Reed | The author's name | A character, as in the earlier games |
 
+## The cannabis theme (author's direction)
+
+The author directed that the hero be Ganja Man, that his rope be cannabis rope
+and that the sacred herb be central. None of this is in the books or in the
+Min-Hapi theology document: the herb as her sacrament, its seven leaflets as her
+seven arms, the First Seed (which replaces the relic), Black Resin and the
+rewritten missions are new. The Noetic Filament now takes the form of the rope.
+The herb is kept conditioned, not a new absolute, to stay within the framework.
+
 ## New, not found in the books
 
 New Asterion and its districts, the Noetic Filament, the Iron Jackal, Commander

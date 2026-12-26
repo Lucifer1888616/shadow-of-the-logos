@@ -1,8 +1,9 @@
 # Pleiadian Wars: Shadow of the Logos
 
 A third-person superhero action-platformer in the manner of a PlayStation game of
-2000, set in New Asterion, 2002. Moshe Reed swings, climbs and fights with the
-Noetic Filament. Godot 4.7, Compatibility renderer, GDScript only.
+2000, set in New Asterion, 2002. Moshe Reed - **Ganja Man**, the seven-leaved
+hero of the goddess Min-Hapi - swings, climbs and fights with living cannabis
+rope, and guards her sacred herb. Godot 4.7, Compatibility renderer, GDScript only.
 
 **Status: vertical slice (0.1.0).** Missions 1-3 of 20, one boss of six. Tested by
 scripts and screenshots; **no person has played it through yet.** See

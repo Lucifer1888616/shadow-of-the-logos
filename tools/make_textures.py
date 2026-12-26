@@ -113,15 +113,27 @@ def sky():
             x += bw + rng.randint(0, 4)
     save(im, "sky")
 
+def leaf(d, cx, cy, size, fill, edge=None):
+    """A cannabis leaf of seven serrated leaflets - the seven arms of Min-Hapi."""
+    for ang, length in ((0, 1.0), (-34, 0.88), (34, 0.88), (-68, 0.7), (68, 0.7), (-108, 0.45), (108, 0.45)):
+        a = math.radians(ang)
+        ax, ay = math.sin(a), -math.cos(a)
+        nx, ny = -ay, ax
+        L = size * length
+        w = L * 0.15
+        left, right = [], []
+        for t, k in ((0.15, 0.4), (0.3, 1.0), (0.38, 0.72), (0.52, 1.05), (0.6, 0.62), (0.75, 0.7), (0.8, 0.34)):
+            px, py = cx + ax * L * t, cy + ay * L * t
+            left.append((px + nx * w * k, py + ny * w * k))
+            right.append((px - nx * w * k, py - ny * w * k))
+        pts = [(cx, cy)] + left + [(cx + ax * L, cy + ay * L)] + right[::-1]
+        d.polygon(pts, fill=fill, outline=edge)
+        d.line([cx, cy, cx + ax * L * 0.85, cy + ay * L * 0.85], fill=edge or fill)
+    d.line([cx, cy, cx, cy + size * 0.34], fill=edge or fill, width=max(1, int(size / 14)))
+
 def emblem():
-    """Seven arms: three symmetrical pairs and one central, above a golden disc."""
-    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    gold = (232, 188, 70, 255)
-    d.line([16, 20, 16, 2], fill=gold, width=2); d.ellipse([14, 1, 18, 5], fill=gold)
-    for dx, dy in ((14, 6), (15, 16), (10, 27)):
-        for s in (-1, 1):
-            d.line([16, 20, 16 + s * dx // 2, (20 + dy) // 2 + 2, 16 + s * dx, dy], fill=gold, width=2)
-    d.ellipse([12, 17, 20, 25], fill=(40, 190, 120, 255), outline=gold)
+    im = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    leaf(d, 32, 45, 43, (70, 186, 62, 255), (240, 204, 84, 255))
     im.save(OUT / "emblem.png")
 
 # --- character atlases (256x256) -------------------------------------------
@@ -161,9 +173,9 @@ def character(name, base, accent, trim, skin=(196, 146, 112), hair=(82, 52, 30),
         d.line([64, 62, 64, 108], fill=shade(base, 1.7))
         d.rectangle([0, 108, 127, 117], fill=trim)
         for x in range(2, 128, 9): d.rectangle([x, 110, x + 3, 115], fill=dark)
-        # Spine plate on the back.
-        for y in range(8, 100, 10):
-            d.polygon([0, y, 5, y + 7, 0, y + 9], fill=trim); d.polygon([127, y, 122, y + 7, 127, y + 9], fill=trim)
+        # A trailing hemp vine down the spine.
+        for y in range(10, 104, 16):
+            leaf(d, 0, y + 9, 11, accent, trim); leaf(d, 127, y + 9, 11, accent, trim)
     elif style == "coat":
         d.polygon([50, 0, 78, 0, 70, 62, 64, 68, 58, 62], fill=accent)
         d.line([50, 0, 58, 62, 62, 127], fill=dark, width=2); d.line([78, 0, 70, 62, 66, 127], fill=dark, width=2)
@@ -184,8 +196,8 @@ def character(name, base, accent, trim, skin=(196, 146, 112), hair=(82, 52, 30),
         d.polygon([52, 0, 76, 0, 64, 18], fill=accent)
         d.rectangle([0, 112, 127, 120], fill=dark); d.rectangle([80, 40, 96, 56], outline=dark)
     if emblem_on:
-        e = Image.open(OUT / "emblem.png").resize((40, 40), Image.NEAREST)
-        im.paste(e, (44, 24), e)
+        e = Image.open(OUT / "emblem.png").resize((52, 52), Image.NEAREST)
+        im.paste(e, (38, 16), e)
     # Arm: shoulder at the top, wrist at the bottom.
     if style == "hero":
         d.rectangle([139, 0, 148, 127], fill=accent); d.rectangle([171, 0, 180, 127], fill=accent)
@@ -247,15 +259,15 @@ def character(name, base, accent, trim, skin=(196, 146, 112), hair=(82, 52, 30),
     save(noise(im, 5), "body_" + name)
 
 def characters():
-    green, gold = (22, 128, 88), (232, 188, 72)
+    green, gold = (88, 170, 54), (232, 188, 72)
     hero = dict(style="hero", emblem_on=True)
-    character("suit", (28, 30, 36), green, gold, glove=(20, 90, 66), mask=(18, 44, 36), **hero)
-    character("unmasked", (28, 30, 36), green, gold, glove=(20, 90, 66), **hero)
-    character("suit_classic", (24, 24, 26), (36, 66, 54), (176, 146, 78), mask=(16, 18, 20), **hero)
-    character("suit_emerald", (22, 122, 84), (12, 62, 46), (244, 208, 100), glove=(226, 188, 80), mask=(10, 50, 36), **hero)
-    character("suit_pleiadian", (168, 178, 196), (72, 100, 158), (128, 226, 244), mask=(60, 76, 120), **hero)
-    character("suit_kemetic", (228, 222, 202), (30, 104, 146), (230, 180, 52), glove=(210, 164, 44), **hero)
-    character("suit_obsidian", (16, 15, 22), (58, 32, 76), (132, 108, 176), mask=(12, 10, 18), **hero)
+    character("suit", (22, 48, 30), green, gold, glove=(58, 124, 44), mask=(36, 92, 40), **hero)
+    character("unmasked", (22, 48, 30), green, gold, glove=(58, 124, 44), **hero)
+    character("suit_classic", (20, 22, 22), (74, 96, 42), (170, 146, 90), mask=(30, 44, 26), **hero)
+    character("suit_emerald", (40, 132, 60), (168, 206, 62), (244, 208, 100), glove=(226, 188, 80), mask=(22, 72, 34), **hero)
+    character("suit_pleiadian", (170, 186, 180), (60, 142, 110), (170, 244, 200), mask=(48, 108, 90), **hero)
+    character("suit_kemetic", (222, 212, 180), (74, 140, 52), (230, 180, 52), glove=(170, 148, 90), **hero)
+    character("suit_obsidian", (20, 14, 30), (92, 46, 110), (130, 190, 80), mask=(40, 22, 52), **hero)
     character("thug", (78, 54, 44), (160, 140, 110), (190, 160, 90), skin=(172, 126, 100), hair=(36, 30, 28), glove=(40, 30, 26), style="coat", beard=True)
     character("gunner", (46, 50, 66), (120, 30, 36), (170, 170, 180), skin=(182, 138, 104), hair=(22, 20, 20), mask=(100, 26, 26), style="coat")
     character("brute", (74, 76, 58), (112, 108, 92), (190, 164, 70), skin=(166, 118, 94), hair=(40, 34, 30), glove=(36, 32, 30), style="armor", beard=True)
@@ -309,6 +321,7 @@ if __name__ == "__main__":
     billboard("bill_cafe", (16, 66, 58), (240, 200, 90), "NET@CAFE", "56K IS HISTORY  $3/HR")
     billboard("bill_meridian", (20, 20, 26), (190, 196, 210), "MERIDIAN", "A PERPETUAL TOMORROW")
     billboard("bill_news", (200, 194, 172), (30, 30, 30), "THE ASTERIONITE", "")
+    billboard("bill_herb", (20, 64, 30), (236, 204, 90), "GREEN NILE", "HERB CO-OP  EST. 1971")
     characters()
     minhapi_fix()
     sigil("sigil_cube", (190, 60, 200))

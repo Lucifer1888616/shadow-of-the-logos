@@ -47,7 +47,7 @@ func start(from_step := 0) -> void:
 		"trial":
 			for i in [1, 4, 9, 13, 18, 22, 27, 31]:
 				trial_points.append(level.roofs[i % level.roofs.size()] + Vector3(0, 0.1, 0))
-			say([["Master Sean", "Eight markers across the roofs. Beat seventy-five seconds and the Pleiadians will lend you armour."]])
+			say([["Master Sean", "Eight gardens across the roofs. Check them all in seventy-five seconds and the Pleiadians will lend you armour."]])
 			_set_target(trial_points[0])
 		"arena":
 			_next_wave()
@@ -182,7 +182,7 @@ func _begin_step() -> void:
 			boss.phase_changed.connect(_boss_phase)
 			Sfx.music("music_boss")
 
-## Min-Hapi appears over the chasm while the filament first answers.
+## Min-Hapi appears over the chasm while the green rope first grows.
 func _vision() -> void:
 	var goddess := MinHapi.new().appear()
 	goddess.name = "Vision"
@@ -291,12 +291,12 @@ func _process(delta: float) -> void:
 				_advance()
 		"use":
 			if p.global_position.distance_to(target + Vector3(0, 0.9, 0)) < 2.4:
-				p.prompt = "[%s] Touch the relic" % Game.binding_name("interact")
+				p.prompt = "[%s] Touch the First Seed" % Game.binding_name("interact")
 				if p.pressed("interact"):
 					p.prompt = ""
 					var prop := level.get_node_or_null("UseProp")
 					if prop:
-						Fx.burst(level, prop.global_position, Color(0.3, 1.0, 0.8), 40, 7.0, 0.25, 1.0, 0.0)
+						Fx.burst(level, prop.global_position, Color(0.5, 1.0, 0.3), 40, 7.0, 0.25, 1.0, 0.0)
 						prop.queue_free()
 					Sfx.play("alien")
 					_advance()

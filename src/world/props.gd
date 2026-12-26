@@ -62,6 +62,41 @@ static func car(parent: Node3D, kind: String, paint: Color) -> Node3D:
 			_wheel(c, Vector3(x, 0.36, z))
 	return c
 
+## A flat seven-leaflet leaf, stem at the origin, pointing up; seen from both sides.
+static func leaf_mesh(size: float, region := Rect2(0, 0, 1, 1)) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var uv := region.get_center()
+	for leaflet in [[0.0, 1.0], [-34.0, 0.88], [34.0, 0.88], [-68.0, 0.7], [68.0, 0.7], [-108.0, 0.45], [108.0, 0.45]]:
+		var a := deg_to_rad(leaflet[0])
+		var along := Vector3(sin(a), cos(a), 0)
+		var across := Vector3(along.y, -along.x, 0)
+		var length: float = size * leaflet[1]
+		var mid := along * length * 0.42
+		var p := [Vector3.ZERO, mid - across * length * 0.14, along * length, mid + across * length * 0.14]
+		for side in [[0, 1, 2, 0, 2, 3], [2, 1, 0, 3, 2, 0]]:
+			for i in side:
+				st.set_normal(Vector3(0, 0.6, -0.8))
+				st.set_uv(uv)
+				st.set_color(Color.WHITE)
+				st.add_vertex(p[i])
+	return st.commit()
+
+## A sacred herb plant in a clay pot.
+static func cannabis(parent: Node3D, at: Vector3, height := 1.4) -> void:
+	_put(parent, MeshKit.loft([[0.36, 0.27, 0.27], [0.0, 0.19, 0.19]], 8), Color(0.56, 0.3, 0.18), at)
+	_put(parent, MeshKit.box(Vector3(0.06, height, 0.06)), Color(0.28, 0.42, 0.16), at + Vector3(0, 0.36 + height * 0.5, 0))
+	var greens := [Color(0.22, 0.52, 0.16), Color(0.3, 0.64, 0.2), Color(0.18, 0.43, 0.14)]
+	for tier in 4:
+		var y := 0.36 + height * (0.18 + tier * 0.22)
+		var spread := height * (0.42 - tier * 0.075)
+		for k in 3:
+			var leaf := _put(parent, leaf_mesh(spread), greens[(tier + k) % 3], at + Vector3(0, y, 0))
+			leaf.rotation = Vector3(-1.05, k * TAU / 3.0 + tier * 1.1, 0)
+	# The flowering head.
+	_put(parent, MeshKit.loft([[0.2, 0.01, 0.01], [0.1, 0.08, 0.08], [-0.06, 0.04, 0.04]], 6), Color(0.56, 0.68, 0.28), at + Vector3(0, 0.36 + height, 0))
+	_put(parent, MeshKit.box(Vector3(0.035, 0.05, 0.035)), Color(0.86, 0.5, 0.2), at + Vector3(0.05, 0.48 + height, 0.02))
+
 static func hydrant(parent: Node3D, at: Vector3) -> void:
 	var red := Color(0.72, 0.14, 0.1)
 	_put(parent, MeshKit.loft([[0.75, 0.04, 0.04], [0.68, 0.14, 0.14], [0.6, 0.17, 0.17], [0.55, 0.12, 0.12], [0.08, 0.13, 0.13], [0.0, 0.18, 0.18]], 8), red, at)
