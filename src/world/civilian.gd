@@ -14,7 +14,7 @@ var model: Humanoid
 var strand := Fx.Strand.new()
 
 func _ready() -> void:
-	model = Humanoid.new().build("cloth_civ", "face_civ", "", Color(0.55, 0.38, 0.28), 0.95, Color(0.55, 0.38, 0.28))
+	model = Humanoid.new().build("civ", 0.95)
 	add_child(model)
 	model.play("cower")
 	var beacon := MeshKit.inst(MeshKit.box(Vector3(0.3, 0.3, 0.3)), Mats.color(Color(1.0, 0.8, 0.2), 1.0), Vector3(0, 3.0, 0), self)

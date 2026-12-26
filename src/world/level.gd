@@ -25,6 +25,9 @@ var rng := RandomNumberGenerator.new()
 
 var _boxes: Array = []  # [AABB, texture, tile, tint]
 var _occluders: Array[AABB] = []
+## Static decorations, merged into a few meshes by finish().
+var _decor := Node3D.new()
+var _finished := false
 
 func build() -> void:
 	pass
@@ -111,11 +114,39 @@ func finish() -> void:
 		var m: ArrayMesh = tools[key][0].commit()
 		MeshKit.inst(m, Mats.get_mat(tools[key][1], false), Vector3.ZERO, self)
 	_boxes.clear()
+	_merge_decor()
+
+## Where build() should put decorations so that they get merged.
+func decor() -> Node3D:
+	if _finished:
+		return self
+	if not _decor.is_inside_tree():
+		add_child(_decor)
+	return _decor
+
+func _merge_decor() -> void:
+	var tools := {}
+	for node in _decor.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var xf := mi.transform
+		var up := mi.get_parent()
+		while up != _decor:
+			xf = (up as Node3D).transform * xf
+			up = up.get_parent()
+		var key := "%d|%d|%d" % [mi.material_override.get_instance_id(), floori(xf.origin.x / 50.0), floori(xf.origin.z / 50.0)]
+		if not tools.has(key):
+			tools[key] = [SurfaceTool.new(), mi.material_override]
+		(tools[key][0] as SurfaceTool).append_from(mi.mesh, 0, xf)
+	for key in tools:
+		MeshKit.inst((tools[key][0] as SurfaceTool).commit(), tools[key][1], Vector3.ZERO, self)
+	remove_child(_decor)
+	_decor.queue_free()
+	_finished = true
 
 # --- decoration and actors -------------------------------------------------
 
 func deco(size: Vector3, pos: Vector3, mat: Material, tile := 0.0) -> MeshInstance3D:
-	return MeshKit.inst(MeshKit.box(size, tile), mat, pos, self)
+	return MeshKit.inst(MeshKit.box(size, tile), mat, pos, decor())
 
 func sign_quad(tex: String, pos: Vector3, size: Vector2, yaw: float) -> void:
 	var q := QuadMesh.new()

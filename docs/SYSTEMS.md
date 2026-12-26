@@ -10,7 +10,10 @@
 | `src/render/meshkit.gd` | Boxes and tapered prisms |
 | `src/player/player.gd` | Movement states, filament, combat |
 | `src/player/camera_rig.gd` | Orbit camera, wall avoidance, lock-on |
-| `src/actors/` | Figures and animation, enemy AI, Iron Jackal, projectiles |
+| `src/actors/humanoid.gd` | Jointed figures, per-outfit gear and all animation |
+| `src/actors/minhapi.gd` | The seven-armed vision |
+| `src/actors/` (rest) | Enemy AI, Iron Jackal, projectiles |
+| `src/world/props.gd` | Vehicles, street furniture, water towers, drone |
 | `src/world/level.gd` | `block()` geometry merged per texture and region, baked light and shadows |
 | `src/world/city.gd`, `undercroft.gd` | The three levels |
 | `src/missions/missions.gd` | Mission data |
@@ -18,7 +21,10 @@
 
 ## Movement
 
-States: ground, air, swing, wall, ceiling, zip, act (attacks), dodge, hurt, dead.
+States: ground, air, swing, wall, ceiling, zip, act (attacks), dodge, hurt, dead,
+mantle (climbing a ledge). Releasing jump early shortens it; a press just before
+landing is remembered; a hard landing while moving rolls; letting go of a swing
+on the way up throws you further, with a somersault.
 Swinging is a rope constraint: beyond the rope length the outward speed is removed.
 **Physical** swinging needs real geometry to hold. **Assisted** (default) uses
 geometry when it can, the open sky when it cannot, and adds a small push.
@@ -36,3 +42,10 @@ Raise `BUILT` and add the mission to `tests/test.gd`'s loop (automatic up to `BU
 Thug (melee), gunner (ranged, keeps distance), brute (ignores light blows unless
 bound), drone (flies). At most two wind up at once. They steer directly and stop
 at ledges; there is no navigation mesh.
+
+## Figures
+
+Each outfit is one 256x256 atlas (`assets/tex/body_*.png`, drawn by
+`tools/make_textures.py`); the atlas layout is documented there and mirrored by
+the `Rect2` constants in `humanoid.gd`. To add a character, paint an atlas and
+list its gear in `Humanoid.GEAR`.

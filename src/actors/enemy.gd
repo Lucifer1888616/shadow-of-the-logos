@@ -5,17 +5,18 @@ extends CharacterBody3D
 enum E { IDLE, CHASE, WINDUP, STRIKE, STAGGER, BOUND, THROWN, SUSPENDED, DEAD }
 
 const KINDS := {
-	"thug": {"hp": 40.0, "speed": 4.6, "dmg": 9.0, "range": 1.7, "windup": 0.5, "cloth": "cloth_thug", "face": "face_thug", "bulk": 1.0},
-	"gunner": {"hp": 30.0, "speed": 3.6, "dmg": 10.0, "range": 16.0, "windup": 0.8, "cloth": "cloth_gunner", "face": "face_gunner", "bulk": 0.95},
-	"brute": {"hp": 90.0, "speed": 3.2, "dmg": 18.0, "range": 2.1, "windup": 0.85, "cloth": "cloth_brute", "face": "face_thug", "bulk": 1.45},
+	"thug": {"hp": 40.0, "speed": 4.6, "dmg": 9.0, "range": 1.7, "windup": 0.5, "cloth": "thug", "bulk": 1.0},
+	"gunner": {"hp": 30.0, "speed": 3.6, "dmg": 10.0, "range": 16.0, "windup": 0.8, "cloth": "gunner", "bulk": 0.95},
+	"brute": {"hp": 90.0, "speed": 3.2, "dmg": 18.0, "range": 2.1, "windup": 0.85, "cloth": "brute", "bulk": 1.45},
 	"drone": {"hp": 28.0, "speed": 5.0, "dmg": 8.0, "range": 12.0, "windup": 0.7},
-	"jackal": {"hp": 320.0, "speed": 5.0, "dmg": 16.0, "range": 2.4, "windup": 0.7, "cloth": "cloth_jackal", "face": "face_jackal", "bulk": 1.5},
+	"jackal": {"hp": 320.0, "speed": 5.0, "dmg": 16.0, "range": 2.4, "windup": 0.7, "cloth": "jackal", "bulk": 1.5},
 }
 
 var kind := "thug"
 var level: Level
 var model: Humanoid
 var drone_body: Node3D
+var rotors: Array = []
 var state: int = E.IDLE
 var hp := 40.0
 var max_hp := 40.0
@@ -47,14 +48,9 @@ func _ready() -> void:
 	if kind == "drone":
 		drone_body = Node3D.new()
 		add_child(drone_body)
-		MeshKit.inst(MeshKit.prism(Vector2(0.5, 0.5), Vector2(0.25, 0.25), 0.3), Mats.get_mat("metal"), Vector3(0, 0.1, 0), drone_body)
-		MeshKit.inst(MeshKit.prism(Vector2(0.2, 0.2), Vector2(0.5, 0.5), 0.2), Mats.get_mat("metal"), Vector3(0, 0.3, 0), drone_body)
-		MeshKit.inst(MeshKit.box(Vector3(0.16, 0.12, 0.1)), Mats.color(Color(1, 0.15, 0.3), 1.0), Vector3(0, 0, -0.5), drone_body)
-		for s in [-0.7, 0.7]:
-			MeshKit.inst(MeshKit.box(Vector3(0.4, 0.04, 0.16)), Mats.color(Color(0.2, 0.2, 0.24)), Vector3(s, 0.15, 0), drone_body)
+		rotors = Props.drone(drone_body)
 	else:
-		model = Humanoid.new().build(spec.cloth, spec.face, "sigil_cube" if kind in ["brute", "jackal"] else "",
-			Color(0.62, 0.46, 0.36), spec.bulk, Color(0.12, 0.1, 0.1))
+		model = Humanoid.new().build(spec.cloth, spec.bulk)
 		model.position.y = -0.85
 		if kind == "brute":
 			model.scale = Vector3.ONE * 1.12
@@ -131,13 +127,16 @@ func _physics_process(delta: float) -> void:
 					move = facing.cross(Vector3.UP) * strafe * 0.5
 			elif flat.length() > spec.range * 0.8:
 				move = facing
+			elif flat.length() < 3.0:
+				anim = "ready"
 			if cooldown <= 0.0 and flat.length() < spec.range and absf(rel.y) < 3.0 and p.state != Player.S.DEAD and _turn_free():
 				if not ranged or p.ray(global_position + Vector3(0, 0.4, 0), p.global_position).is_empty():
 					state = E.WINDUP
 					timer = spec.windup
 					p.danger = maxf(p.danger, spec.windup)
 					Sfx.play("danger")
-			anim = "run" if move.length() > 0.6 else ("walk" if move.length() > 0.1 else "idle")
+			if move.length() > 0.1:
+				anim = "run" if move.length() > 0.6 else "walk"
 		E.WINDUP:
 			facing = flat.normalized() if flat.length() > 0.1 else facing
 			timer -= delta
@@ -192,10 +191,13 @@ func _physics_process(delta: float) -> void:
 	_move(move, delta)
 	if model:
 		model.play(anim)
-		model.rotation.y = atan2(-facing.x, -facing.z)
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 12.0))
 	else:
 		drone_body.rotation.y = atan2(-facing.x, -facing.z)
 		drone_body.position.y = sin(Time.get_ticks_msec() * 0.005) * 0.12
+		drone_body.rotation.x = lerpf(drone_body.rotation.x, -0.25 if move.length() > 0.1 else 0.0, delta * 4.0)
+		for r in rotors:
+			(r as Node3D).rotate_y(delta * (3.0 if state == E.BOUND else 34.0))
 	if global_position.y < level.kill_y:
 		die()
 

@@ -124,28 +124,159 @@ def emblem():
     d.ellipse([12, 17, 20, 25], fill=(40, 190, 120, 255), outline=gold)
     im.save(OUT / "emblem.png")
 
-def suit(name, base, stripe, trim):
-    im = new(32, 32, base); d = ImageDraw.Draw(im)
-    # The texture wraps with the back of the body at its two edges.
-    d.rectangle([0, 0, 1, 31], fill=stripe); d.rectangle([30, 0, 31, 31], fill=stripe)
-    d.line([2, 0, 2, 31], fill=trim); d.line([29, 0, 29, 31], fill=trim)
-    d.rectangle([7, 0, 9, 31], fill=stripe); d.rectangle([22, 0, 24, 31], fill=stripe)
-    for y in (3, 28): d.line([0, y, 31, y], fill=trim)
-    save(noise(im, 6), name)
+# --- character atlases (256x256) -------------------------------------------
+# torso 0,0 128x128 | arm 128,0 64x128 | leg 192,0 64x128 | head 0,128 256x80
+# pelvis 0,208 128x48 | boot 128,208 64x48 | glove 192,208 64x24
+# swatches from 192,232: skin, hair, accent, dark (16x24 each)
+# In every body region u=0.5 is the front and the two edges meet at the back.
 
-def face(name, mask=None, skin=(196, 146, 112), hair=(82, 52, 30), eye=(92, 58, 30)):
-    # The head is wrapped: the middle of the texture is the front.
-    im = new(64, 32, skin); d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 63, 8], fill=hair)
-    d.rectangle([0, 0, 17, 22], fill=hair); d.rectangle([47, 0, 63, 22], fill=hair)
-    for x in (25, 35):
-        d.line([x, 12, x + 4, 12], fill=hair)
-        d.rectangle([x, 14, x + 4, 15], fill=(235, 232, 225)); d.rectangle([x + 2, 14, x + 3, 15], fill=eye)
-    d.line([32, 16, 32, 20], fill=tuple(v - 30 for v in skin))
-    d.line([28, 24, 36, 24], fill=(130, 70, 60))
+def shade(c, k):
+    return tuple(max(0, min(255, int(v * k))) for v in c)
+
+def rounded(im, x0, y0, w, h):
+    """Paints soft form shading into a wrapped region: lit front, darker flanks."""
+    px = im.load()
+    for x in range(x0, x0 + w):
+        u = (x - x0) / w
+        k = 0.82 + 0.26 * math.cos((u - 0.5) * 2 * math.pi) * 0.5 + 0.09
+        for y in range(y0, y0 + h):
+            px[x, y] = shade(px[x, y], k)
+
+def character(name, base, accent, trim, skin=(196, 146, 112), hair=(82, 52, 30), eye=(92, 58, 30),
+              glove=None, boot=None, mask=None, style="hero", emblem_on=False, beard=False):
+    glove = glove or shade(base, 0.7)
+    boot = boot or glove
+    dark = shade(base, 0.45)
+    im = new(256, 256, base); d = ImageDraw.Draw(im)
+    # Torso.
+    if style == "hero":
+        d.polygon([20, 0, 36, 0, 46, 70, 42, 127, 24, 127], fill=accent)
+        d.polygon([107, 0, 91, 0, 81, 70, 85, 127, 103, 127], fill=accent)
+        d.line([36, 0, 46, 70, 42, 127], fill=trim, width=2)
+        d.line([91, 0, 81, 70, 85, 127], fill=trim, width=2)
+        d.arc([42, 14, 64, 58], 20, 150, fill=shade(base, 1.9), width=1)
+        d.arc([64, 14, 86, 58], 30, 160, fill=shade(base, 1.9), width=1)
+        for y in (72, 84, 96):
+            d.line([53, y, 62, y + 2], fill=shade(base, 1.7)); d.line([66, y + 2, 75, y], fill=shade(base, 1.7))
+        d.line([64, 62, 64, 108], fill=shade(base, 1.7))
+        d.rectangle([0, 108, 127, 117], fill=trim)
+        for x in range(2, 128, 9): d.rectangle([x, 110, x + 3, 115], fill=dark)
+        # Spine plate on the back.
+        for y in range(8, 100, 10):
+            d.polygon([0, y, 5, y + 7, 0, y + 9], fill=trim); d.polygon([127, y, 122, y + 7, 127, y + 9], fill=trim)
+    elif style == "coat":
+        d.polygon([50, 0, 78, 0, 70, 62, 64, 68, 58, 62], fill=accent)
+        d.line([50, 0, 58, 62, 62, 127], fill=dark, width=2); d.line([78, 0, 70, 62, 66, 127], fill=dark, width=2)
+        d.line([44, 4, 56, 40], fill=shade(base, 1.5), width=3); d.line([84, 4, 72, 40], fill=shade(base, 1.5), width=3)
+        for y in (76, 92, 108): d.ellipse([67, y, 71, y + 4], fill=trim)
+        d.rectangle([0, 100, 127, 108], fill=dark); d.rectangle([60, 100, 68, 108], fill=trim)
+        d.line([28, 80, 44, 82], fill=dark, width=2); d.line([84, 82, 100, 80], fill=dark, width=2)
+    elif style == "armor":
+        d.polygon([36, 8, 92, 8, 86, 54, 64, 66, 42, 54], fill=accent, outline=dark)
+        d.line([64, 8, 64, 66], fill=dark, width=2)
+        for y in (72, 86, 100):
+            d.rectangle([40, y, 88, y + 10], fill=shade(accent, 0.85), outline=dark)
+        d.rectangle([0, 112, 127, 121], fill=dark)
+        for x in (10, 30, 92, 112): d.rectangle([x, 20, x + 8, 44], fill=shade(accent, 0.7), outline=dark)
+        for x, y in ((40, 12), (86, 12), (44, 50), (82, 50)): d.ellipse([x, y, x + 3, y + 3], fill=trim)
+    else:  # plain clothes
+        d.line([64, 0, 64, 127], fill=dark, width=2)
+        d.polygon([52, 0, 76, 0, 64, 18], fill=accent)
+        d.rectangle([0, 112, 127, 120], fill=dark); d.rectangle([80, 40, 96, 56], outline=dark)
+    if emblem_on:
+        e = Image.open(OUT / "emblem.png").resize((40, 40), Image.NEAREST)
+        im.paste(e, (44, 24), e)
+    # Arm: shoulder at the top, wrist at the bottom.
+    if style == "hero":
+        d.rectangle([139, 0, 148, 127], fill=accent); d.rectangle([171, 0, 180, 127], fill=accent)
+        d.line([149, 0, 149, 127], fill=trim); d.line([170, 0, 170, 127], fill=trim)
+        d.rectangle([128, 92, 191, 127], fill=glove)
+        for y in (92, 100): d.line([128, y, 191, y], fill=trim, width=2)
+    elif style in ("coat", "armor"):
+        d.rectangle([128, 100, 191, 107], fill=accent)
+        d.rectangle([128, 108, 191, 127], fill=dark)
+        if style == "armor":
+            for y in (20, 56): d.rectangle([140, y, 180, y + 22], fill=accent, outline=dark)
+    else:
+        d.rectangle([128, 72, 191, 127], fill=skin)
+    # Leg: hip at the top, ankle at the bottom.
+    if style == "hero":
+        d.rectangle([203, 0, 212, 127], fill=accent); d.rectangle([236, 0, 245, 127], fill=accent)
+        d.line([213, 0, 213, 127], fill=trim); d.line([235, 0, 235, 127], fill=trim)
+        d.polygon([214, 60, 234, 60, 224, 74], fill=accent, outline=trim)
+    else:
+        d.line([224, 0, 224, 127], fill=shade(base, 1.35))
+        d.line([214, 62, 234, 66], fill=dark, width=2)
+        if style == "armor": d.rectangle([210, 54, 238, 76], fill=accent, outline=dark)
+    # Pelvis, boots, gloves.
+    d.rectangle([0, 208, 127, 255], fill=base)
+    if style == "hero":
+        d.rectangle([0, 208, 127, 215], fill=trim)
+        d.polygon([52, 216, 76, 216, 64, 252], fill=accent, outline=trim)
+        d.ellipse([59, 207, 69, 218], fill=(40, 190, 120), outline=trim)
+    else:
+        d.rectangle([0, 208, 127, 216], fill=dark); d.rectangle([59, 209, 69, 215], fill=trim)
+    d.rectangle([128, 208, 191, 255], fill=boot)
+    d.line([128, 213, 191, 213], fill=trim if style == "hero" else dark, width=2)
+    d.rectangle([128, 248, 191, 255], fill=shade(boot, 0.45))
+    d.rectangle([192, 208, 255, 231], fill=glove)
+    # Head.
+    d.rectangle([0, 128, 255, 207], fill=skin)
+    d.rectangle([0, 128, 255, 153], fill=hair)
+    d.rectangle([0, 128, 80, 190], fill=hair); d.rectangle([176, 128, 255, 190], fill=hair)
+    for x in range(84, 176, 6): d.line([x, 152, x - 3, 157 + rng.randint(0, 3)], fill=hair, width=3)
+    for sx in (104, 138):
+        d.line([sx - 1, 167, sx + 15, 166], fill=shade(hair, 0.8), width=3)
+        d.rectangle([sx + 1, 171, sx + 13, 176], fill=(236, 232, 224))
+        d.rectangle([sx + 5, 171, sx + 10, 176], fill=eye)
+        d.rectangle([sx + 7, 172, sx + 8, 174], fill=(10, 8, 8))
+        d.line([sx, 170, sx + 14, 170], fill=shade(skin, 0.55))
+    d.line([124, 178, 122, 186], fill=shade(skin, 0.75), width=2)
+    d.line([117, 195, 139, 195], fill=shade(skin, 0.6), width=2)
+    d.line([120, 198, 136, 198], fill=shade(skin, 1.12))
+    d.line([92, 180, 98, 192], fill=shade(skin, 0.85), width=3); d.line([164, 180, 158, 192], fill=shade(skin, 0.85), width=3)
+    if beard:
+        d.polygon([96, 188, 116, 192, 140, 192, 160, 188, 150, 207, 106, 207], fill=shade(hair, 1.1))
     if mask:
-        d.rectangle([0, 19, 63, 31], fill=mask); d.line([0, 19, 63, 19], fill=(230, 188, 70))
-    save(noise(im, 5), name)
+        d.polygon([0, 181, 112, 181, 128, 176, 144, 181, 255, 181, 255, 207, 0, 207], fill=mask)
+        d.line([0, 181, 112, 181, 128, 176, 144, 181, 255, 181], fill=trim, width=2)
+        d.line([128, 184, 128, 204], fill=shade(mask, 1.6))
+    for x, c in ((192, skin), (208, hair), (224, accent), (240, dark)):
+        d.rectangle([x, 232, x + 15, 255], fill=c)
+    rounded(im, 0, 0, 128, 128); rounded(im, 128, 0, 64, 128); rounded(im, 192, 0, 64, 128); rounded(im, 0, 208, 128, 48)
+    save(noise(im, 5), "body_" + name)
+
+def characters():
+    green, gold = (22, 128, 88), (232, 188, 72)
+    hero = dict(style="hero", emblem_on=True)
+    character("suit", (28, 30, 36), green, gold, glove=(20, 90, 66), mask=(18, 44, 36), **hero)
+    character("unmasked", (28, 30, 36), green, gold, glove=(20, 90, 66), **hero)
+    character("suit_classic", (24, 24, 26), (36, 66, 54), (176, 146, 78), mask=(16, 18, 20), **hero)
+    character("suit_emerald", (22, 122, 84), (12, 62, 46), (244, 208, 100), glove=(226, 188, 80), mask=(10, 50, 36), **hero)
+    character("suit_pleiadian", (168, 178, 196), (72, 100, 158), (128, 226, 244), mask=(60, 76, 120), **hero)
+    character("suit_kemetic", (228, 222, 202), (30, 104, 146), (230, 180, 52), glove=(210, 164, 44), **hero)
+    character("suit_obsidian", (16, 15, 22), (58, 32, 76), (132, 108, 176), mask=(12, 10, 18), **hero)
+    character("thug", (78, 54, 44), (160, 140, 110), (190, 160, 90), skin=(172, 126, 100), hair=(36, 30, 28), glove=(40, 30, 26), style="coat", beard=True)
+    character("gunner", (46, 50, 66), (120, 30, 36), (170, 170, 180), skin=(182, 138, 104), hair=(22, 20, 20), mask=(100, 26, 26), style="coat")
+    character("brute", (74, 76, 58), (112, 108, 92), (190, 164, 70), skin=(166, 118, 94), hair=(40, 34, 30), glove=(36, 32, 30), style="armor", beard=True)
+    character("jackal", (58, 50, 44), (164, 130, 74), (232, 128, 40), skin=(140, 110, 90), hair=(60, 50, 34), eye=(255, 90, 40), mask=(150, 118, 68), style="armor")
+    character("civ", (60, 96, 140), (220, 210, 190), (60, 50, 40), skin=(152, 104, 76), hair=(30, 20, 14), glove=(152, 104, 76), boot=(70, 50, 36), style="plain")
+    character("minhapi", (232, 228, 214), (232, 188, 72), (48, 170, 170), skin=(24, 122, 80), hair=(10, 10, 14), eye=(255, 210, 60), glove=(24, 122, 80), boot=(226, 180, 60), style="plain")
+
+def minhapi_fix():
+    """Bare emerald arms, linen dress, broad Wesekh collar of gold, turquoise and lapis."""
+    im = Image.open(OUT / "body_minhapi.png"); d = ImageDraw.Draw(im)
+    skin, gold, turq, lapis = (24, 122, 80), (232, 188, 72), (48, 176, 170), (36, 60, 140)
+    d.rectangle([128, 0, 191, 127], fill=skin)
+    for y in (28, 108): d.rectangle([128, y, 191, y + 8], fill=gold); d.line([128, y + 4, 191, y + 4], fill=turq)
+    for i, c in enumerate((gold, lapis, turq, gold)):
+        d.rectangle([0, i * 7, 127, i * 7 + 6], fill=c)
+    d.rectangle([0, 28, 127, 29], fill=gold)
+    for x in range(0, 128, 6): d.ellipse([x, 29, x + 4, 34], fill=turq if x % 12 else lapis)
+    d.rectangle([0, 92, 127, 103], fill=gold)
+    for x in range(30, 100, 8): d.line([x, 44, x + (x - 64) // 6, 90], fill=(196, 190, 176))
+    rounded(im, 128, 0, 64, 128)
+    im.save(OUT / "body_minhapi.png")
 
 def sigil(name, fg):
     im = Image.new("RGBA", (32, 32), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
@@ -176,22 +307,6 @@ if __name__ == "__main__":
     billboard("bill_cafe", (16, 66, 58), (240, 200, 90), "NET@CAFE", "56K IS HISTORY  $3/HR")
     billboard("bill_meridian", (20, 20, 26), (190, 196, 210), "MERIDIAN", "A PERPETUAL TOMORROW")
     billboard("bill_news", (200, 194, 172), (30, 30, 30), "THE ASTERIONITE", "")
-    suit("suit", (24, 26, 30), (20, 122, 82), (224, 180, 68))
-    suit("suit_classic", (20, 20, 22), (30, 60, 48), (170, 140, 70))
-    suit("suit_emerald", (22, 118, 80), (14, 66, 48), (240, 204, 96))
-    suit("suit_pleiadian", (168, 178, 196), (70, 96, 150), (120, 220, 240))
-    suit("suit_kemetic", (226, 220, 200), (30, 100, 140), (228, 178, 50))
-    suit("suit_obsidian", (12, 12, 18), (54, 30, 70), (120, 100, 160))
-    face("face_mask", mask=(18, 40, 34))
-    face("face_bare")
-    face("face_hood", mask=(14, 16, 18), hair=(14, 40, 32))
-    face("face_thug", skin=(170, 126, 100), hair=(36, 30, 28))
-    face("face_gunner", mask=(92, 24, 24), skin=(180, 136, 104), hair=(20, 20, 20))
-    face("face_civ", skin=(150, 104, 76), hair=(30, 20, 14))
-    face("face_jackal", mask=(120, 100, 66), skin=(140, 110, 90), hair=(60, 50, 34), eye=(255, 90, 40))
-    suit("cloth_thug", (60, 44, 40), (90, 66, 50), (40, 30, 28))
-    suit("cloth_gunner", (44, 46, 58), (96, 28, 32), (20, 20, 24))
-    suit("cloth_brute", (70, 70, 54), (40, 40, 34), (150, 130, 60))
-    suit("cloth_jackal", (138, 112, 70), (70, 60, 48), (214, 120, 40))
-    suit("cloth_civ", (60, 90, 130), (200, 190, 170), (40, 40, 60))
+    characters()
+    minhapi_fix()
     sigil("sigil_cube", (190, 60, 200))

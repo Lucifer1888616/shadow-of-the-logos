@@ -2,7 +2,7 @@ class_name Player
 extends CharacterBody3D
 ## Moshe Reed. The body origin is at the middle of the capsule.
 
-enum S { GROUND, AIR, SWING, WALL, CEILING, ZIP, ACT, DODGE, HURT, DEAD }
+enum S { GROUND, AIR, SWING, WALL, CEILING, ZIP, ACT, DODGE, HURT, DEAD, MANTLE }
 
 signal died
 signal message(text: String)
@@ -52,6 +52,19 @@ var queued := ""
 var counter_t := 0.0
 var step_t := 0.0
 var controls_enabled := true
+## Movement feel: buffered jump, jump cut, landing, somersaults, ledge climbs.
+var buffer_t := 0.0
+var jumping := false
+var land_t := 0.0
+var roll_t := 0.0
+var flip_t := 0.0
+var ascend_t := 0.0
+var attach_t := 0.0
+var mantle_t := 0.0
+var mantle_from := Vector3.ZERO
+var mantle_to := Vector3.ZERO
+var turn_lean := 0.0
+var swing_phase := 0.0
 ## False until the relic is touched in mission 1.
 var has_filament := true
 var strand_t := 0.0
@@ -85,19 +98,7 @@ func _ready() -> void:
 func set_costume(id: String) -> void:
 	if model:
 		model.queue_free()
-	var face := "face_mask"
-	var suit_id := id
-	if id == "unmasked":
-		face = "face_bare"
-		suit_id = "suit"
-	elif id in ["suit_classic", "suit_obsidian"]:
-		face = "face_hood"
-	var glove := Color(0.08, 0.3, 0.22)
-	if id == "suit_kemetic":
-		glove = Color(0.8, 0.6, 0.2)
-	elif id == "suit_obsidian":
-		glove = Color(0.12, 0.06, 0.18)
-	model = Humanoid.new().build(suit_id, face, "emblem", Color(0.72, 0.53, 0.4), 1.06, glove)
+	model = Humanoid.new().build(id, 1.04)
 	model.position.y = -HALF
 	model.brighten(1.0 if id == "suit_kemetic" else 1.3)
 	add_child(model)
@@ -150,6 +151,11 @@ func _physics_process(delta: float) -> void:
 	swing_cool = maxf(0.0, swing_cool - delta)
 	cling_cool = maxf(0.0, cling_cool - delta)
 	strand_t = maxf(0.0, strand_t - delta)
+	buffer_t = 0.13 if pressed("jump") else maxf(0.0, buffer_t - delta)
+	land_t = maxf(0.0, land_t - delta)
+	roll_t = maxf(0.0, roll_t - delta)
+	flip_t = maxf(0.0, flip_t - delta)
+	attach_t += delta
 	if combo_t <= 0.0:
 		combo = 0
 	energy = minf(100.0, energy + delta * (16.0 if state in [S.GROUND, S.WALL, S.CEILING] else 7.0))
@@ -168,6 +174,7 @@ func _physics_process(delta: float) -> void:
 		S.WALL: _wall(delta)
 		S.CEILING: _ceiling(delta)
 		S.ZIP: _zip(delta)
+		S.MANTLE: _mantle(delta)
 		S.ACT: _act(delta)
 		S.DODGE: _dodge(delta)
 		S.HURT: _hurt(delta)
@@ -185,7 +192,7 @@ func _common_actions() -> void:
 		lock_target = null
 	if pressed("lock"):
 		lock_target = null if is_instance_valid(lock_target) else nearest_enemy(25.0, rig.aim_dir(), 0.2)
-	if state in [S.HURT, S.DODGE]:
+	if state in [S.HURT, S.DODGE, S.MANTLE]:
 		return
 	if pressed("shot"):
 		shoot()
@@ -206,21 +213,33 @@ func _common_actions() -> void:
 		elif state in [S.GROUND, S.ACT, S.AIR]:
 			start_dodge()
 
+## Turns the body towards a direction instead of snapping.
+func turn_to(dir: Vector3, rate: float, delta: float) -> void:
+	var from := atan2(-facing.x, -facing.z)
+	var to := atan2(-dir.x, -dir.z)
+	var next := rotate_toward(from, to, rate * delta)
+	turn_lean = lerpf(turn_lean, clampf(angle_difference(from, to) * 1.4, -1.0, 1.0), minf(1.0, delta * 8.0))
+	facing = Vector3(-sin(next), 0, -cos(next))
+
 func _ground(delta: float) -> void:
 	var w := wish()
 	var top := SPRINT if held("sprint") else RUN
-	velocity.x = move_toward(velocity.x, w.x * top, 70.0 * delta)
-	velocity.z = move_toward(velocity.z, w.z * top, 70.0 * delta)
-	velocity.y = -1.0
+	var hv := Vector3(velocity.x, 0, velocity.z)
+	# Quick to start, quicker to stop or reverse.
+	var rate := 75.0 if w.length() < 0.1 or hv.dot(w) < 0.0 else 48.0
+	hv = hv.move_toward(w * top, rate * delta)
+	velocity = Vector3(hv.x, -1.0, hv.z)
 	if w.length() > 0.1:
-		facing = w.normalized()
+		turn_to(w.normalized(), 15.0, delta)
+	else:
+		turn_lean = move_toward(turn_lean, 0.0, delta * 5.0)
 	move_and_slide()
 	if is_on_floor():
 		coyote = 0.12
 	elif coyote <= 0.0:
 		state = S.AIR
 		velocity.y = 0.0
-	if pressed("jump"):
+	if buffer_t > 0.0:
 		jump()
 	elif pressed("light"):
 		attack("light")
@@ -241,6 +260,10 @@ func _ground(delta: float) -> void:
 func jump() -> void:
 	velocity.y = JUMP * (1.25 if held("sprint") else 1.0)
 	coyote = 0.0
+	buffer_t = 0.0
+	land_t = 0.0
+	roll_t = 0.0
+	jumping = true
 	state = S.AIR
 	Sfx.play("jump")
 	note("jump")
@@ -252,16 +275,25 @@ func _air(delta: float) -> void:
 	hv = (hv + w * 26.0 * delta).limit_length(cap)
 	velocity.x = hv.x
 	velocity.z = hv.z
-	velocity.y = maxf(velocity.y - GRAVITY * delta, -16.0 if held("jump") else -34.0)
+	# Releasing early makes a shorter hop.
+	if jumping and velocity.y > 3.0 and not held("jump"):
+		velocity.y *= 0.55
+		jumping = false
+	if velocity.y <= 0.0:
+		jumping = false
+	# A little hang at the top, then a heavier drop.
+	var g := GRAVITY
+	if absf(velocity.y) < 2.5 and held("jump"):
+		g *= 0.7
+	elif velocity.y < 0.0:
+		g *= 1.12
+	velocity.y = maxf(velocity.y - g * delta, -16.0 if held("jump") else -34.0)
 	if w.length() > 0.1:
-		facing = w.normalized()
+		turn_to(w.normalized(), 9.0, delta)
 	var fall := velocity.y
 	move_and_slide()
 	if is_on_floor():
-		if fall < -12.0:
-			Sfx.play("land")
-			Fx.burst(level, global_position + Vector3(0, -HALF, 0), Color(0.6, 0.55, 0.5), 8, 2.5)
-		state = S.GROUND
+		_touch_down(fall, w)
 		return
 	if pressed("jump") and coyote > 0.0:
 		jump()
@@ -281,6 +313,26 @@ func _air(delta: float) -> void:
 			if up:
 				attach_ceiling(up)
 
+func _touch_down(fall: float, w: Vector3) -> void:
+	state = S.GROUND
+	jumping = false
+	flip_t = 0.0
+	if fall > -9.0:
+		return
+	Sfx.play("land")
+	var feet := global_position + Vector3(0, -HALF, 0)
+	Fx.burst(level, feet, Color(0.6, 0.55, 0.5), 8 if fall > -18.0 else 16, 2.5)
+	if fall < -18.0 and w.length() > 0.3:
+		# Carry a hard landing into a shoulder roll.
+		roll_t = 0.42
+		note("roll")
+	else:
+		land_t = 0.26
+		if fall < -18.0:
+			velocity.x *= 0.3
+			velocity.z *= 0.3
+			rig.shake = 0.5
+
 # --- walls and ceilings ---------------------------------------------------------
 
 func try_cling(dir: Vector3) -> bool:
@@ -293,6 +345,11 @@ func try_cling(dir: Vector3) -> bool:
 
 func attach_wall(n: Vector3, at: Vector3) -> void:
 	normal = Vector3(n.x, 0, n.z).normalized()
+	if state != S.WALL:
+		attach_t = 0.0
+	jumping = false
+	flip_t = 0.0
+	ascend_t = 0.0
 	state = S.WALL
 	velocity = Vector3.ZERO
 	global_position = Vector3(at.x, global_position.y, at.z) + normal * (RADIUS + 0.04)
@@ -317,17 +374,20 @@ func _wall(delta: float) -> void:
 	var move := (up * -v.y + right * v.x).limit_length(1.0)
 	if run:
 		note("wallrun")
-	velocity = move * spd - normal * 1.0
+	velocity = velocity.slide(normal).move_toward(move * spd, 70.0 * delta) - normal * 1.0
+	if ascend_t > 0.0:
+		ascend_t -= delta
+		velocity = up * 18.0 - normal * 1.0
 	if pressed("jump"):
 		if v.y < -0.4 and not run:
 			# Rapid ascent: a burst up the wall.
-			global_position.y += 0.1
-			velocity = Vector3.ZERO
-			act_ascend()
+			ascend()
 		else:
 			velocity = normal * 9.0 + up * 9.0 + right * v.x * 5.0
 			facing = normal
 			state = S.AIR
+			jumping = false
+			flip_t = 0.5
 			cling_cool = 0.3
 			note("walljump")
 			Sfx.play("jump")
@@ -385,30 +445,43 @@ func _wall(delta: float) -> void:
 		velocity = move * spd
 		cling_cool = 0.2
 
-func act_ascend() -> void:
+## A burst straight up the wall.
+func ascend() -> void:
 	note("ascend")
 	Sfx.play("jump", 1.2)
-	var target := global_position + Vector3(0, 4.0, 0)
-	var over := ray(global_position, target + Vector3(0, HALF, 0))
-	if over:
-		target.y = over.position.y - HALF - 0.05
-	while global_position.y < target.y - 0.05:
-		if not ray(global_position + Vector3(0, 0.7, 0), global_position + Vector3(0, 0.7, 0) - normal):
-			break
-		global_position.y = minf(target.y, global_position.y + 0.4)
+	ascend_t = 0.22
 
 func vault() -> bool:
 	var probe := global_position - normal * (RADIUS + 0.45) + Vector3(0, 2.2, 0)
 	var top := ray(probe, probe + Vector3(0, -3.4, 0))
 	if not top or top.normal.y < 0.7:
 		return false
-	global_position = top.position + Vector3(0, HALF + 0.05, 0)
-	velocity = -normal * 3.0
+	mantle_from = global_position
+	mantle_to = top.position + Vector3(0, HALF + 0.05, 0)
+	mantle_t = 0.0
+	ascend_t = 0.0
 	facing = -normal
-	state = S.GROUND
+	velocity = Vector3.ZERO
+	state = S.MANTLE
 	note("vault")
 	Sfx.play("jump", 0.9)
 	return true
+
+## Hauls the body over a ledge: up first, then forward.
+func _mantle(delta: float) -> void:
+	mantle_t += delta / 0.3
+	var k := clampf(mantle_t, 0.0, 1.0)
+	var rise := sin(minf(k / 0.7, 1.0) * PI * 0.5)
+	var over := smoothstep(0.35, 1.0, k)
+	global_position = Vector3(
+		lerpf(mantle_from.x, mantle_to.x, over),
+		lerpf(mantle_from.y, mantle_to.y, rise),
+		lerpf(mantle_from.z, mantle_to.z, over))
+	if k >= 1.0:
+		velocity = -normal * 3.0
+		state = S.GROUND
+		if buffer_t > 0.0:
+			jump()
 
 func _ceiling(delta: float) -> void:
 	var w := wish()
@@ -471,6 +544,9 @@ func start_swing() -> bool:
 	rope = global_position.distance_to(anchor)
 	energy -= 4.0
 	swing_hand = not swing_hand
+	attach_t = 0.0
+	jumping = false
+	flip_t = 0.0
 	state = S.SWING
 	var f := Vector3(anchor.x - global_position.x, 0, anchor.z - global_position.z).normalized()
 	var hv := Vector3(velocity.x, 0, velocity.z)
@@ -484,6 +560,10 @@ func _swing(delta: float) -> void:
 	velocity.y -= GRAVITY * delta
 	var w := wish()
 	velocity += w * 13.0 * delta
+	# Pumping: pushing along the swing near the bottom of the arc adds speed.
+	var low := clampf((anchor - global_position).normalized().y, 0.0, 1.0)
+	if w.length() > 0.2 and w.dot(velocity) > 0.0:
+		velocity += velocity.normalized() * 7.0 * low * low * delta
 	if Game.settings.assisted_swing:
 		# Arcade help: a steady push along the direction of travel.
 		var hv := Vector3(velocity.x, 0, velocity.z)
@@ -509,9 +589,12 @@ func _swing(delta: float) -> void:
 	var hv := Vector3(velocity.x, 0, velocity.z)
 	if hv.length() > 1.0:
 		facing = hv.normalized()
+	var toward := Vector3(anchor.x - global_position.x, 0, anchor.z - global_position.z)
+	var ahead := Vector3(velocity.x, 0, velocity.z).normalized().dot(toward)
+	swing_phase = clampf(-ahead / maxf(rope * 0.6, 1.0), -1.0, 1.0)
 	move_and_slide()
 	if is_on_floor():
-		state = S.GROUND
+		_touch_down(velocity.y, w)
 		return
 	if is_on_wall():
 		var n := get_wall_normal()
@@ -529,10 +612,15 @@ func _swing(delta: float) -> void:
 	var past_top := global_position.y > anchor.y - rope * 0.25 and velocity.y > 0.0
 	if not held("swing") or past_top:
 		state = S.AIR
-		velocity.y += 4.5
-		velocity.x *= 1.08
-		velocity.z *= 1.08
+		# Letting go on the way up throws you further.
+		var rising := clampf(velocity.y / 12.0, 0.0, 1.0)
+		velocity.y += 3.5 + rising * 3.0
+		velocity.x *= 1.06 + rising * 0.08
+		velocity.z *= 1.06 + rising * 0.08
 		swing_cool = 0.22
+		if rising > 0.35 and Vector2(velocity.x, velocity.z).length() > 11.0:
+			flip_t = 0.55
+			note("flip")
 
 # --- zip, shot, yank ----------------------------------------------------------
 
@@ -568,7 +656,7 @@ func _zip(delta: float) -> void:
 	zip_time += delta
 	var goal := zip_to + zip_normal * (RADIUS + 0.1 if absf(zip_normal.y) < 0.5 else HALF + 0.05)
 	var to := goal - global_position
-	velocity = to.normalized() * 32.0
+	velocity = to.normalized() * minf(40.0, 16.0 + zip_time * 90.0)
 	facing = Vector3(to.x, 0, to.z).normalized() if Vector2(to.x, to.z).length() > 0.3 else facing
 	var close := to.length() < 0.8
 	if not close:
@@ -677,6 +765,9 @@ func _begin(a: String, length: float, hit_at: float) -> void:
 	act_hit_at = hit_at
 	act_done = false
 	queued = ""
+	land_t = 0.0
+	roll_t = 0.0
+	flip_t = 0.0
 	state = S.ACT
 
 func attack(kind: String) -> void:
@@ -899,24 +990,46 @@ func _visuals(delta: float) -> void:
 	var anim := "idle"
 	var spd := 1.0
 	var offset := Vector3(0, -HALF, 0)
+	var from := 0.0
+	model.sway = 0.0
 	match state:
 		S.GROUND:
 			var h := Vector2(velocity.x, velocity.z).length()
-			if h > 0.8:
+			if roll_t > 0.0:
+				anim = "roll"
+				from = 0.42 - roll_t
+			elif h > 0.8:
 				anim = "run" if h > 5.0 else "walk"
 				spd = clampf(h / RUN, 0.6, 1.4)
+				model.sway = turn_lean
 				step_t -= delta * spd
 				if step_t <= 0.0:
-					step_t = 0.31
+					step_t = 0.3
 					Sfx.play("step")
+			elif land_t > 0.0:
+				anim = "land"
+				from = 0.26 - land_t
 			elif get_tree().get_first_node_in_group("enemy") and nearest_enemy(8.0):
-				anim = "windup"
+				anim = "ready"
 		S.AIR:
-			anim = "jump" if velocity.y > 1.0 else "fall"
+			if flip_t > 0.0:
+				anim = "flip"
+				from = 0.55 - flip_t
+			elif velocity.y > 5.0:
+				anim = "jump"
+			elif velocity.y > -5.0:
+				anim = "rise"
+			elif velocity.y < -23.0:
+				anim = "dive"
+			else:
+				anim = "fall"
+		S.MANTLE:
+			anim = "mantle"
 		S.SWING:
 			anim = "swing" if swing_hand else "swing_l"
 			up = (anchor - global_position).normalized()
 			offset = up * -HALF
+			model.sway = swing_phase
 		S.ZIP:
 			anim = "zip"
 		S.WALL:
@@ -951,7 +1064,7 @@ func _visuals(delta: float) -> void:
 			anim = "hurt"
 		S.DEAD:
 			anim = "down"
-	model.play(anim, spd)
+	model.play(anim, spd, from)
 	# Orient the figure so that its -Z is fwd and its +Y is up.
 	if absf(fwd.dot(up)) > 0.99:
 		fwd = rig.forward() if state != S.SWING else Vector3.FORWARD
@@ -959,14 +1072,17 @@ func _visuals(delta: float) -> void:
 	var x := up.cross(z).normalized()
 	var want := Basis(x, up, x.cross(up)).orthonormalized()
 	model.basis = Basis(model.basis.get_rotation_quaternion().slerp(want.get_rotation_quaternion(), minf(1.0, delta * 16.0)))
-	model.position = offset
+	model.position = model.position.lerp(offset, minf(1.0, delta * 25.0))
 	model.visible = invuln <= 0.0 or state == S.DODGE or int(invuln * 20.0) % 2 == 0
 
 	strand.visible = state in [S.SWING, S.ZIP]
+	# The strand shoots out from the wrist rather than appearing whole.
 	if state == S.SWING:
-		strand.draw(model.wrist(swing_hand), anchor)
+		var hand := model.wrist(swing_hand)
+		strand.draw(hand, hand.lerp(anchor, clampf(attach_t / 0.09, 0.15, 1.0)))
 	elif state == S.ZIP:
-		strand.draw(model.wrist(true), zip_to)
+		var hand := model.wrist(true)
+		strand.draw(hand, hand.lerp(zip_to, clampf(zip_time / 0.08, 0.15, 1.0)))
 	strand2.visible = strand_t > 0.0 or state == S.ZIP
 	if strand_t > 0.0:
 		strand2.draw(model.wrist(true), strand_end, 0.2)

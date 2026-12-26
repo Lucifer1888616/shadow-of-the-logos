@@ -90,10 +90,8 @@ func _roof_props(at: Vector3, size: Vector2) -> void:
 	match pick:
 		0:  # water tower
 			var p := at + corner * Vector3(-1, 0, -1)
-			for x in [-1.2, 1.2]:
-				for z in [-1.2, 1.2]:
-					deco(Vector3(0.25, 2.4, 0.25), p + Vector3(x, 1.2, z), Mats.get_mat("metal"))
-			block(p + Vector3(0, 4.2, 0), Vector3(3.6, 3.6, 3.6), "crate", 3.6)
+			Props.water_tower(decor(), p)
+			_solid_box(p + Vector3(0, 4.2, 0), Vector3(3.3, 3.6, 3.3))
 		1:  # billboard
 			var tex: String = ["bill_video", "bill_phone", "bill_cafe", "bill_meridian", "bill_news"][rng.randi() % 5]
 			var p := at + Vector3(0, 0, -size.y * 0.5 + 2.0)
@@ -107,6 +105,17 @@ func _roof_props(at: Vector3, size: Vector2) -> void:
 		_:
 			for k in 2:
 				block(at + Vector3(rng.randf_range(-6, 6), 0.6, rng.randf_range(-6, 6)), Vector3(2.2, 1.2, 1.6), "metal", 2.0)
+
+## Collision with no visible box of its own.
+func _solid_box(pos: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
+	body.position = pos
+	add_child(body)
 
 func _boundary(edge: float) -> void:
 	for s in [-1.0, 1.0]:
@@ -123,30 +132,20 @@ func _boundary(edge: float) -> void:
 			x += 34.0
 
 func _car(p: Vector3, along_x: bool, col: Color) -> void:
-	var holder := Node3D.new()
-	holder.position = p
-	holder.rotation.y = PI * 0.5 if along_x else 0.0
-	add_child(holder)
-	var body := Mats.color(col)
-	var glass := Mats.color(Color(0.12, 0.16, 0.24))
-	var tyre := Mats.color(Color(0.05, 0.05, 0.06))
-	MeshKit.inst(MeshKit.box(Vector3(1.9, 0.6, 4.2)), body, Vector3(0, 0.65, 0), holder)
-	MeshKit.inst(MeshKit.box(Vector3(1.75, 0.55, 2.1)), glass, Vector3(0, 1.2, 0.2), holder)
-	MeshKit.inst(MeshKit.box(Vector3(1.8, 0.1, 1.7)), body, Vector3(0, 1.52, 0.25), holder)
-	for x in [-0.85, 0.85]:
-		for z in [-1.35, 1.35]:
-			MeshKit.inst(MeshKit.box(Vector3(0.3, 0.6, 0.6)), tyre, Vector3(x, 0.3, z), holder)
-	for x in [-0.6, 0.6]:
-		MeshKit.inst(MeshKit.box(Vector3(0.3, 0.18, 0.05)), Mats.color(Color(1, 0.95, 0.7), 1.0), Vector3(x, 0.7, -2.12), holder)
-		MeshKit.inst(MeshKit.box(Vector3(0.3, 0.18, 0.05)), Mats.color(Color(0.9, 0.1, 0.1), 1.0), Vector3(x, 0.7, 2.12), holder)
-	var b := StaticBody3D.new()
+	var kind: String = ["sedan", "sedan", "taxi", "van", "pickup"][rng.randi() % 5]
+	var c := Props.car(decor(), kind, col)
+	c.position = p
+	c.rotation.y = (PI * 0.5 if along_x else 0.0) + (PI if rng.randf() < 0.5 else 0.0)
+	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.9, 1.5, 4.2)
+	box.size = Vector3(1.9, 1.5, 4.3)
 	cs.shape = box
 	cs.position.y = 0.75
-	b.add_child(cs)
-	holder.add_child(b)
+	body.add_child(cs)
+	body.position = p
+	body.rotation.y = c.rotation.y
+	add_child(body)
 
 func _street_life() -> void:
 	var cols := [Color(0.55, 0.1, 0.1), Color(0.9, 0.7, 0.1), Color(0.15, 0.25, 0.5), Color(0.6, 0.62, 0.65), Color(0.1, 0.35, 0.25)]
@@ -158,12 +157,16 @@ func _street_life() -> void:
 				_car(Vector3(i * PITCH + 4.0, 0, (j + 0.5) * PITCH + rng.randf_range(-8, 8)), false, cols[rng.randi() % 5])
 			if rng.randf() < 0.35:
 				_car(Vector3((j + 0.5) * PITCH + rng.randf_range(-8, 8), 0, i * PITCH - 4.0), true, cols[rng.randi() % 5])
-	var lamp := Mats.get_mat("metal")
 	for i in range(-N + 1, N):
 		for j in range(-N, N):
 			var p := Vector3(i * PITCH - 5.4, 0, (j + 0.5) * PITCH + 6.0)
-			deco(Vector3(0.18, 5.0, 0.18), p + Vector3(0, 2.5, 0), lamp)
-			deco(Vector3(0.7, 0.25, 0.4), p + Vector3(0.3, 5.0, 0), Mats.color(Color(1.0, 0.85, 0.5), 1.0))
+			Props.lamp(decor(), p)
+			if (i * 3 + j) % 3 == 0:
+				Props.hydrant(decor(), p + Vector3(0, 0, -11))
+			if (i + j * 2) % 3 == 0:
+				Props.bin(decor(), p + Vector3(-0.2, 0, -2))
+			if (i - j) % 4 == 0:
+				Props.bench(decor(), p + Vector3(-0.3, 0, 7))
 			if (i + j) % 2 == 0:  # payphone
 				var q := p + Vector3(0, 0, -5)
 				deco(Vector3(0.8, 2.2, 0.15), q + Vector3(0, 1.1, -0.3), Mats.color(Color(0.1, 0.2, 0.5)))

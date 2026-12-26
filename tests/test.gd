@@ -51,7 +51,7 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
-	for t in [test_models, test_movement, test_walls, test_swing, test_combat, test_traversal, test_missions, test_boss, test_challenges, test_saves]:
+	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_combat, test_traversal, test_missions, test_boss, test_challenges, test_saves]:
 		print("== ", t.get_method())
 		await t.call()
 	print("\n%d checks, %d failures" % [checks, fails])
@@ -59,10 +59,19 @@ func _ready() -> void:
 	get_tree().quit(1 if fails else 0)
 
 func test_models() -> void:
-	var h := Humanoid.new().build("suit", "face_mask", "emblem")
+	var h := Humanoid.new().build("suit", 1.04)
 	var n := h.triangle_count()
-	ok(n >= 300 and n <= 1200, "hero model has %d triangles (300-1200)" % n)
+	ok(n >= 300 and n <= 1500, "hero model has %d triangles (major character, up to 1500)" % n)
 	h.free()
+	for k in Humanoid.GEAR:
+		var f := Humanoid.new().build(k, 1.0)
+		var c := f.triangle_count()
+		var limit := 1500 if k in ["jackal", "minhapi"] or k == "unmasked" or k.begins_with("suit") else 1200
+		ok(c >= 300 and c <= limit, "%s: %d triangles" % [k, c])
+		f.free()
+	var goddess := MinHapi.new().appear()
+	ok(goddess.arm_count() == 7, "Min-Hapi has exactly seven arms")
+	goddess.free()
 
 func test_movement() -> void:
 	await start("trial")
@@ -76,9 +85,42 @@ func test_movement() -> void:
 	ok(a.z - P().global_position.z > 2.5, "walks forward (%.1f m)" % (a.z - P().global_position.z))
 	await frames(20)
 	var y := P().global_position.y
+	Input.action_press("jump")
+	var high := 0.0
+	for i in 45:
+		await get_tree().physics_frame
+		high = maxf(high, P().global_position.y - y)
+	release()
+	await frames(40)
+	ok(high > 1.8, "a held jump reaches %.1f m" % high)
+	Input.action_press("jump")
+	await frames(3)
+	release()
+	var low := 0.0
+	for i in 45:
+		await get_tree().physics_frame
+		low = maxf(low, P().global_position.y - y)
+	ok(low > 0.4 and low < high * 0.7, "a tapped jump is a short hop (%.1f m)" % low)
+	await frames(30)
+	# Pressing jump just before touching down still jumps.
+	P().teleport(Vector3(0, 1.0, 17), 0.0)
+	for i in 60:
+		await get_tree().physics_frame
+		if P().global_position.y - Player.HALF < 0.35:
+			break
+	var jumps: int = P().stats.get("jump", 0)
 	await tap("jump")
-	await frames(16)
-	ok(P().global_position.y > y + 1.5, "jumps %.1f m" % (P().global_position.y - y))
+	await frames(12)
+	ok(P().stats.get("jump", 0) == jumps + 1, "an early press is remembered on landing")
+	await frames(60)
+	P().teleport(Vector3(0, 22.0, 17), 0.0)
+	Input.action_press("move_forward")
+	for i in 120:
+		await get_tree().physics_frame
+		if P().stats.has("roll"):
+			break
+	release()
+	ok(P().stats.has("roll"), "a long fall while moving ends in a roll")
 	await frames(60)
 	await tap("dodge")
 	ok(P().state == Player.S.DODGE and P().invuln > 0, "dodge grants invulnerability")
@@ -104,11 +146,18 @@ func test_walls() -> void:
 	y = P().global_position.y
 	await frames(20)
 	ok(P().global_position.y - y > 3.0 or P().state == Player.S.GROUND, "runs up the wall")
+	var step := 0.0
+	var last := P().global_position
+	var mantled := false
 	for i in 400:
 		await get_tree().physics_frame
+		mantled = mantled or P().state == Player.S.MANTLE
+		step = maxf(step, P().global_position.distance_to(last))
+		last = P().global_position
 		if P().state == Player.S.GROUND:
 			break
 	release()
+	ok(mantled and step < 0.6, "climbs over the ledge smoothly (largest step %.2f m)" % step)
 	ok(P().state == Player.S.GROUND and P().global_position.y > roof.y - 1.0 and P().stats.has("vault"),
 		"vaults onto the roof (height %.1f, roof %.1f)" % [P().global_position.y, roof.y])
 	# Horizontal movement and wall jump.
@@ -141,6 +190,16 @@ func test_walls() -> void:
 	await frames(30)
 	release()
 	ok(P().state == Player.S.CEILING and P().global_position.x > x + 1.0, "crawls on a ceiling")
+
+func test_camera() -> void:
+	await start("trial")
+	var roof: Vector3 = main.level.roofs[0]
+	var hit := P().ray(Vector3(roof.x, 2, roof.z + 16), Vector3(roof.x, 2, roof.z))
+	# Standing against a wall with the camera's side of the hero inside it.
+	P().teleport(Vector3(roof.x, 0.1, hit.position.z + 0.6), PI)
+	await frames(40)
+	var d := P().rig.cam.global_position.distance_to(P().global_position)
+	ok(d > 2.0, "camera keeps %.1f m when backed against a wall" % d)
 
 func test_swing() -> void:
 	await start("trial")

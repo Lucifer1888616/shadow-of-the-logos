@@ -128,6 +128,8 @@ func _begin_step() -> void:
 	if obj.get("grant", false):
 		p.has_filament = true
 	say(obj.get("say", []))
+	if obj.get("grant", false):
+		_vision()
 	match obj.type:
 		"reach":
 			_set_target(resolve(obj.at))
@@ -179,6 +181,17 @@ func _begin_step() -> void:
 			boss = level.enemy("jackal", resolve(obj.at) + Vector3(0, 0.9, -6), group) as Jackal
 			boss.phase_changed.connect(_boss_phase)
 			Sfx.music("music_boss")
+
+## Min-Hapi appears over the chasm while the filament first answers.
+func _vision() -> void:
+	var goddess := MinHapi.new().appear()
+	goddess.name = "Vision"
+	goddess.scale = Vector3.ONE * 1.9
+	goddess.rotation.y = PI
+	goddess.position = Vector3(0, 11.2, -5.0)
+	level.add_child(goddess)
+	Fx.burst(level, goddess.position + Vector3(0, 2.0, 0), Color(1.0, 0.85, 0.35), 50, 3.0, 0.18, 1.4, -0.5)
+	Sfx.play("alien", 0.7)
 
 ## Breakables that are doors or pylons must also block movement.
 func _solid(b: Breakable) -> void:

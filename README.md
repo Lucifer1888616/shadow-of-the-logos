@@ -49,5 +49,8 @@ tests/run.sh
 Screenshots (needs a display, or `xvfb-run`):
 `godot --path . --rendering-driver opengl3 tests/shots.tscn -- /some/folder`
 
+To look over every model and pose:
+`godot --path . --rendering-driver opengl3 tests/models.tscn -- /some/folder`
+
 Build (needs export templates): `godot --headless --path . --export-release Linux`
 and the same with `Windows`.
