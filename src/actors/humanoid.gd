@@ -25,6 +25,7 @@ const GEAR := {
 	"suit_pleiadian": ["halfmask", "hemp", "bracers", "pauldrons"], "suit_kemetic": ["halfmask", "hemp", "bracers", "collar", "sash"],
 	"suit_obsidian": ["halfmask", "hemp", "bracers", "pauldrons"],
 	"civ_coat": ["tails", "hair"], "civ_red": ["longhair"],
+	"sentinel": ["visor", "shield", "bracers"], "aion": ["visor", "pauldrons", "bracers", "pack", "cannon"],
 	"mantid": ["mandibles", "bracers"], "image": ["mandibles", "pauldrons", "cloak"], "mantis": ["mandibles", "pauldrons", "cloak"],
 	"hollow": ["halfmask", "hemp", "bracers", "sash"],
 	"amphi": ["snout", "tail", "bracers"], "serpent": ["snout", "tail", "pauldrons"],
@@ -304,6 +305,14 @@ func _dress(gear: Array) -> void:
 					_block(hips, [at + Vector3(-a, a, 0), at + Vector3(a, a, 0), next + Vector3(c, c, 0), next + Vector3(-c, c, 0),
 						at + Vector3(-a, -a, 0), at + Vector3(a, -a, 0), next + Vector3(c, -c, 0), next + Vector3(-c, -c, 0)], SKIN)
 					at = next
+			"visor":
+				# A flat machine face with one red bar.
+				_taper(head, Vector4(0.12, 0.3, 0.12, 0.0), Vector4(0.1, 0.07, 0.11, -0.02), ACCENT)
+				_taper(head, Vector4(0.1, 0.19, 0.008, -0.128), Vector4(0.095, 0.15, 0.008, -0.128), DARK)
+			"shield":
+				# The plate it carries in front of it.
+				_taper(torso, Vector4(0.24 * b, 0.52, 0.02, -0.26), Vector4(0.18 * b, -0.18, 0.02, -0.26), ACCENT)
+				_taper(torso, Vector4(0.03, 0.44, 0.012, -0.29), Vector4(0.03, -0.1, 0.012, -0.29), DARK)
 			"mandibles":
 				# A wedge of a head, great eyes, feelers and jaws.
 				_taper(head, Vector4(0.16, 0.27, 0.07, -0.02), Vector4(0.05, 0.1, 0.06, -0.1), SKIN)

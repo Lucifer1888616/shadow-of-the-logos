@@ -30,6 +30,13 @@ Ssil'Veyra is the books' dissident Architect; its appearance and lines here are
 new. Mantis Prime and a "Mantid Directorate" come from the development brief,
 not the books.
 
+## Act IV
+
+The Six Faces of the Cube (Authority, Hierarchy, Conquest, Assimilation,
+Sacrifice, Perpetuity) and AION-7 are from the books. AION-7's seizure and war
+body, the engine beneath the city, the Cube's defeat, the referendum and the
+ending in which Moshe refuses the throne and releases the rope are new.
+
 ## New, not found in the books
 
 New Asterion and its districts, the Noetic Filament, the Iron Jackal, Commander

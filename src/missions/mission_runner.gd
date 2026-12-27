@@ -25,6 +25,7 @@ var boss: Enemy
 var spots: Array = []
 var escort: Transit.Escort
 var visions: Visions
+var held := 0.0
 var stat_base := 0
 var over := false
 var fail_reason := ""
@@ -168,6 +169,9 @@ func _begin_step() -> void:
 				var e := level.enemy(s[0], base + s[1] + Vector3(0, 0.9, 0), group if obj.type == "defeat" else "guards")
 				e.facing = (p.global_position - e.position).slide(Vector3.UP).normalized() * (-1.0 if step == 3 and index == 0 else 1.0)
 			for t in obj.get("targets", []):
+				if t[0] is String:
+					# On a rooftop, by name.
+					t = [resolve(t[0]) + Vector3(0, (t[1] as Vector3).y * 0.5, 0) - base, t[1]]
 				var b := Breakable.new()
 				b.style = obj.get("style", "")
 				b.position = base + t[0]
@@ -228,6 +232,9 @@ func _begin_step() -> void:
 				for off in [-3.0, 3.0]:
 					var e := level.enemy("mantid", at + Vector3(off, 0.9, 4.0), "guards")
 					e.call_deferred("alert"))
+		"release":
+			held = 0.0
+			_set_target(resolve(obj.at))
 		"stealth":
 			alarmed = false
 			for s in obj.lookouts:
@@ -331,6 +338,28 @@ func _solid(b: Breakable) -> void:
 	b.add_child(body)
 
 func _boss_phase(n: int) -> void:
+	if boss is Aion:
+		if n == 2:
+			say([["AION-7", "WARDENS. SHIELD THE BODY."], ["Master Sean", "Nothing gets through while they stand. Flank them - their plates face front."]])
+			level.health(Vector3(-14, 0.8, 4))
+		else:
+			say([["AION-7", "This... is not... my function."], ["Moshe", "He's in there. Tie him while he strikes and let him think."]])
+			level.health(Vector3(14, 0.8, 4))
+		return
+	if boss is CubeBoss:
+		var face := (boss as CubeBoss).face_name()
+		var lines := {
+			"Hierarchy": [["The Cube", "EACH BENEATH ANOTHER."], ["Ssil'Veyra", "Watch the floor. It drops its order on your head."]],
+			"Conquest": [["The Cube", "WHAT IS NOT MINE WILL BE."], ["Commander Vael Orion", "It fires. Keep moving, or raise your barrier."]],
+			"Assimilation": [["The Cube", "THERE IS NO YOU."], ["Sir Jacob", "Then who is it pulling? Dash against it!"]],
+			"Sacrifice": [["The Cube", "OTHERS WILL PAY."], ["AION-7", "Free its thralls first. It cannot sink while they serve."]],
+			"Perpetuity": [["The Cube", "I HAVE ALWAYS BEEN."], ["Min-Hapi", "Nothing has. It is maintained, and you may stop maintaining it. Tie it while it rests."]],
+		}
+		say(lines.get(face, []))
+		level.player.toast("THE FACE OF %s" % face.to_upper())
+		level.player.gain(35.0)
+		level.health(Vector3(-12 + n * 4, 0.8, 10))
+		return
 	if boss is Mantis:
 		if n == 2:
 			say([["Mantis Prime", "Which of me did you strike?"], ["Min-Hapi", "Only one of them asks. Listen for it."]])
@@ -402,7 +431,7 @@ func _fail(reason: String) -> void:
 ## S, A, B or C from speed, injuries and the longest chain.
 func rank() -> String:
 	var p := level.player
-	var par: float = [200.0, 210.0, 240.0, 300.0, 300.0, 280.0, 300.0, 280.0, 320.0, 330.0, 300.0, 320.0, 320.0, 340.0, 420.0][index]
+	var par: float = [200.0, 210.0, 240.0, 300.0, 300.0, 280.0, 300.0, 280.0, 320.0, 330.0, 300.0, 320.0, 320.0, 340.0, 420.0, 340.0, 360.0, 300.0, 300.0, 480.0][index]
 	var score := 0.0
 	score += clampf(2.0 - elapsed / par, 0.0, 1.0) * 40.0
 	score += clampf(1.0 - p.hurt_total / 150.0, 0.0, 1.0) * 40.0
@@ -560,6 +589,19 @@ func _process(delta: float) -> void:
 				if f and p.pressed("interact"):
 					p.prompt = ""
 					visions.touch(f)
+		"release":
+			var close: bool = p.global_position.distance_to(target + Vector3(0, 0.9, 0)) < 4.0 and p.state == Player.S.GROUND
+			if close and p.held("interact"):
+				held += delta
+			else:
+				held = maxf(0.0, held - delta * 2.0)
+			p.prompt = "Hold [%s]: let go   %d%%" % [Game.binding_name("interact"), int(held / 3.0 * 100.0)] if close else ""
+			if held >= 3.0:
+				p.prompt = ""
+				p.has_filament = false
+				Fx.burst(level, p.global_position, Color(0.5, 1.0, 0.3), 70, 6.0, 0.14, 2.0, -1.0)
+				Sfx.play("alien", 0.6)
+				_advance()
 		"stealth":
 			var watch := get_tree().get_nodes_in_group(group)
 			if watch.is_empty():

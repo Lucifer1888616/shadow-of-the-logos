@@ -156,7 +156,9 @@ func _merge_decor() -> void:
 		(tools[key][0] as SurfaceTool).append_from(mi.mesh, 0, xf)
 	for key in tools:
 		MeshKit.inst((tools[key][0] as SurfaceTool).commit(), tools[key][1], Vector3.ZERO, self)
-	remove_child(_decor)
+	# Levels without decorations never added the holder.
+	if _decor.get_parent() == self:
+		remove_child(_decor)
 	_decor.queue_free()
 	_finished = true
 
@@ -197,6 +199,10 @@ func enemy(kind: String, pos: Vector3, group := "") -> Enemy:
 		e = Mantis.new()
 	elif kind == "hollow":
 		e = Hollow.new()
+	elif kind == "aion":
+		e = Aion.new()
+	elif kind == "cube":
+		e = CubeBoss.new()
 	else:
 		e = Enemy.new()
 	e.kind = kind

@@ -108,6 +108,9 @@ func _make_level(kind: String) -> Level:
 	elif kind.begins_with("construct"):
 		l = Construct.new()
 		(l as Construct).arena = kind == "construct_arena"
+	elif kind.begins_with("citadel"):
+		l = Citadel.new()
+		(l as Citadel).hall = kind.trim_prefix("citadel").trim_prefix("_")
 	elif kind == "tower":
 		l = Tower.new()
 	else:
@@ -217,6 +220,9 @@ func _finished(success: bool) -> void:
 	pr.mission = mini(last_index + 1, Missions.BUILT - 1)
 	pr.checkpoint = 0
 	Game.save_game()
+	if last_index == Missions.TITLES.size() - 1:
+		credits_menu(runner.results() if graded else "")
+		return
 	var items := []
 	if last_index + 1 < Missions.BUILT:
 		items.append(["Next mission", func(): play("mission", last_index + 1)])
@@ -287,6 +293,16 @@ func mission_menu() -> void:
 			Game.save_game()
 			play("mission", 0), "Start over with your unlocks. Enemies are tougher."])
 	menu.open("MISSIONS", items, title_menu)
+
+func credits_menu(grade: String) -> void:
+	menu.opaque = true
+	menu.open("THE END", [
+		["New Game Plus", func():
+			Game.progress.ng_plus = true
+			Game.save_game()
+			play("mission", 0), "Everything you unlocked stays. Foes are tougher."],
+		["Quit to title", title_menu],
+	], title_menu, "The Pleiadian Wars: Shadow of the Logos. Story after the books by the Logos.\n%s" % grade)
 
 func challenge_menu() -> void:
 	var best: float = Game.progress.best_trial

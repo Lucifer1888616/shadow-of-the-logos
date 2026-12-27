@@ -317,6 +317,8 @@ def characters():
     character("mantid", (110, 130, 60), (190, 180, 110), (150, 70, 190), skin=(150, 168, 84), hair=(90, 100, 50), eye=(210, 60, 230), glove=(130, 150, 70), boot=(80, 90, 46), style="armor")
     character("mantis", (188, 178, 140), (120, 80, 150), (226, 90, 220), skin=(210, 204, 170), hair=(150, 140, 110), eye=(255, 40, 220), glove=(170, 160, 120), style="armor")
     character("hollow", (14, 12, 18), (40, 24, 52), (110, 60, 150), skin=(96, 92, 108), hair=(20, 16, 26), eye=(230, 230, 255), glove=(26, 18, 34), skull=True, shaved=True, style="hero", emblem_on=True)
+    character("sentinel", (74, 80, 92), (178, 186, 198), (255, 40, 60), skin=(96, 102, 114), hair=(50, 54, 62), eye=(255, 30, 50), glove=(60, 64, 74), boot=(44, 46, 56), style="armor")
+    character("aion", (150, 156, 170), (214, 186, 100), (90, 220, 255), skin=(184, 190, 204), hair=(120, 126, 140), eye=(120, 230, 255), glove=(120, 126, 140), style="armor")
     character("minhapi", (232, 228, 214), (232, 188, 72), (48, 170, 170), skin=(24, 122, 80), hair=(10, 10, 14), eye=(255, 210, 60), glove=(24, 122, 80), boot=(226, 180, 60), style="plain")
 
 def minhapi_fix():

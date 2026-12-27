@@ -51,7 +51,7 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
-	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_act_one, test_act_two, test_tower, test_act_three, test_missions, test_boss, test_challenges, test_saves]:
+	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_act_one, test_act_two, test_tower, test_act_three, test_act_four, test_missions, test_boss, test_challenges, test_saves]:
 		print("== ", t.get_method())
 		await t.call()
 	print("\n%d checks, %d failures" % [checks, fails])
@@ -66,7 +66,7 @@ func test_models() -> void:
 	for k in Humanoid.GEAR:
 		var f := Humanoid.new().build(k, 1.0)
 		var c := f.triangle_count()
-		var limit := 1500 if k in ["jackal", "minhapi", "hollow"] or k == "unmasked" or k.begins_with("suit") else 1200
+		var limit := 1500 if k in ["jackal", "minhapi", "hollow", "aion"] or k == "unmasked" or k.begins_with("suit") else 1200
 		ok(c >= 300 and c <= limit, "%s: %d triangles" % [k, c])
 		f.free()
 	var goddess := MinHapi.new().appear()
@@ -723,12 +723,116 @@ func test_act_three() -> void:
 	await frames(10)
 	ok(R().step == 3, "defeating it ends mission 13")
 
+func test_act_four() -> void:
+	# A sentinel's plate.
+	await arena()
+	var e := dummy("sentinel", Vector3(0, 0, -1.5))
+	e.facing = Vector3(0, 0, 1)
+	e.aware = true
+	e.set_physics_process(false)
+	var hp := e.hp
+	await tap("light")
+	await frames(14)
+	var front := hp - e.hp
+	e.facing = Vector3(0, 0, -1)
+	hp = e.hp
+	await tap("light")
+	await frames(14)
+	ok(front > 0.0 and hp - e.hp > front * 3.0, "a sentinel turns blows from the front (%.1f against %.1f)" % [front, hp - e.hp])
+	# Beams.
+	await start("mission", 17)
+	var beam: Citadel.Sweeper = get_tree().get_nodes_in_group("sweeper")[0]
+	P().teleport(beam.global_position + Vector3(4, 0.1, 0))
+	P().invuln = 0.0
+	for i in 400:
+		await get_tree().physics_frame
+		if P().stats.has("beam_hit"):
+			break
+	ok(P().stats.has("beam_hit"), "a sweeping beam strikes")
+	P().teleport(Vector3(50, 0, 50))
+	await frames(300)
+	ok(P().state != Player.S.DEAD and P().global_position.y > -50.0, "falling in the engine returns him to a plate")
+	# AION-7.
+	await start("mission", 18)
+	var a := R().boss as Aion
+	ok(a != null, "AION-7 appears")
+	P().teleport(Vector3(0, 0.1, 14))
+	a.aware = true
+	a.mode = "stalk"
+	a.mode_t = 99.0
+	hp = a.hp
+	a.hit(50, Vector3.ZERO, true)
+	var closed := hp - a.hp
+	a.mode = "rest"
+	a.mode_t = 99.0
+	hp = a.hp
+	a.hit(50, Vector3.ZERO, true)
+	ok(is_equal_approx(closed, 10.0) and is_equal_approx(hp - a.hp, 50.0), "its core opens only when spent")
+	a.hit(a.hp - a.max_hp * 0.6, Vector3.ZERO, true)
+	await frames(5)
+	ok(a.phase == 2 and a.warded(), "wardens shield it in phase 2")
+	for w in a.wardens:
+		w.die()
+	await frames(3)
+	a.mode = "rest"
+	a.hit(a.hp - a.max_hp * 0.3, Vector3.ZERO, true)
+	a.mode = "stamp_up"
+	a.mode_t = 5.0
+	a.bind()
+	ok(a.phase == 3 and a.mode == "held", "binding makes it hesitate")
+	a.hit(9999, Vector3.ZERO, true)
+	await frames(10)
+	ok(R().step == 1, "freeing AION ends mission 19")
+	# The Cube.
+	await start("mission", 19, 1)
+	var c := R().boss as CubeBoss
+	ok(c != null, "the Cube appears")
+	P().teleport(Vector3(0, 0.1, 10))
+	c.aware = true
+	hp = c.hp
+	c.hit(30, Vector3.ZERO, true)
+	ok(c.hp == hp, "it cannot be touched while it rules")
+	var seen := []
+	for face in 6:
+		seen.append(c.face_name())
+		P().hp = P().max_hp
+		c.mode = "hover"
+		c.mode_t = 0.02
+		await frames(10)
+		var acted := c.mode == "act"
+		for t in c.thralls:
+			t.die()
+		c.mode = "spent"
+		c.mode_t = 99.0
+		await frames(60)
+		ok(acted and c.global_position.y < 3.0, "face of %s acts, then sinks within reach" % c.face_name())
+		c.hit(c.max_hp, Vector3.ZERO, true)
+		await frames(3)
+	ok(seen == CubeBoss.FACES, "all six faces in order")
+	ok(R().step == 2 and R().obj.type == "release" and P().has_filament, "beaten, the throne is offered")
+	P().teleport(R().target + Vector3(0, 0.1, 0))
+	await frames(20)
+	await tap("interact")
+	await frames(10)
+	ok(R().step == 2, "a tap does not let go")
+	Input.action_press("interact")
+	await frames(220)
+	release()
+	ok(R().outro and not P().has_filament, "holding on to nothing ends the story")
+	for i in 60:
+		R().advance_dialogue()
+	for i in 200:
+		await get_tree().process_frame
+		if main.menu.visible:
+			break
+	ok(main.menu.title == "THE END", "the credits roll")
+
 func test_missions() -> void:
 	Game.new_progress()
 	for m in Missions.BUILT:
 		await start("mission", m)
 		var guard := 0
-		while not R().over and guard < 900:
+		while not R().over and guard < 1200:
 			guard += 1
 			var o: Dictionary = R().obj
 			P().hp = P().max_hp
@@ -756,6 +860,12 @@ func test_missions() -> void:
 				R().boss.die()
 			elif o.type in ["stealth", "protect"]:
 				clear_enemies()
+			elif o.type == "release":
+				P().teleport(R().target + Vector3(0, 0.1, 0))
+				await frames(15)
+				Input.action_press("interact")
+				await frames(220)
+				release()
 			elif o.type == "discern":
 				for f in R().visions.figures:
 					if f.arms == 7:
@@ -800,7 +910,7 @@ func test_missions() -> void:
 		for s in count:
 			await start("mission", m, s)
 			await frames(60)
-			if P().state == Player.S.DEAD or P().global_position.y < -5 or R().step != s:
+			if P().state == Player.S.DEAD or P().global_position.y < R().checkpoint_pos(s).y - 4.0 or R().step != s:
 				bad.append(s)
 		ok(bad.is_empty(), "mission %d: all %d checkpoints are safe to load %s" % [m + 1, count, bad])
 	await start("mission", 0, 1)

@@ -28,7 +28,7 @@ LINES = {
     "g4": ("ad", "It's on his shirt!"),
     "boss": ("ad", "Battle the Iron Jackal! He brought a scale!"),
     "buy": ("ad", "Gahn juh Man! Available now!"),
-    "fine": ("fast", "Missions sixteen through twenty not included, because they do not exist yet. For adults only. Do not operate heavy rope."),
+    "fine": ("fast", "All twenty missions included. Nobody has finished them yet. For adults only. Do not operate heavy rope."),
 }
 VOICES = {
     "ad": ("rms", 0.86, "asetrate=16000*1.04,aresample=22050,acompressor=threshold=-20dB:ratio=6:makeup=8,treble=g=5"),

@@ -96,7 +96,7 @@ func _draw() -> void:
 	if runner.mode == "trial":
 		_text(Vector2(0, 44), "%0.1f" % runner.clock, 20, Menu.GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
 	if is_instance_valid(runner.boss) and not runner.boss.is_dead():
-		_text(Vector2(0, 30), runner.boss.get("title"), 11, Menu.GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
+		_text(Vector2(0, 30), runner.boss.get("title") + ("  -  " + (runner.boss as CubeBoss).face_name() if runner.boss is CubeBoss else ""), 11, Menu.GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
 		_bar(Vector2(w * 0.5 - 90, 36), 180, runner.boss.hp / runner.boss.max_hp, Color(0.9, 0.45, 0.1))
 	# Markers, lock-on and danger, projected from the world.
 	var cam := player.rig.cam

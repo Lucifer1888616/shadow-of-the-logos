@@ -11,7 +11,7 @@ const TITLES := [
 	"The Saturnian Broadcast", "City Under Siege", "Descent into the Hidden Citadel",
 	"The Avatar of the Black Cube", "Beyond the False Absolute",
 ]
-const BUILT := 15
+const BUILT := 20
 
 static func get_mission(i: int) -> Dictionary:
 	match i:
@@ -29,7 +29,12 @@ static func get_mission(i: int) -> Dictionary:
 		11: return _twelve()
 		12: return _thirteen()
 		13: return _fourteen()
-		_: return _fifteen()
+		14: return _fifteen()
+		15: return _sixteen()
+		16: return _seventeen()
+		17: return _eighteen()
+		18: return _nineteen()
+		_: return _twenty()
 
 static func _one() -> Dictionary:
 	return {"level": "undercroft", "filament": false, "objectives": [
@@ -399,5 +404,97 @@ static func _fifteen() -> Dictionary:
 		["Narrator", "Near dawn, one of the besiegers stops and asks what he is doing here. Then another."],
 		["Sir Jacob", "The temple stands. Most of it."],
 		["Commander Vael Orion", "The sky, Moshe. Every screen in the city has gone black. Cube black."],
-		["", "End of Act III. Missions 16 to 20 are not yet made."],
+		["", "End of Act III."],
+	]}
+
+static func _sixteen() -> Dictionary:
+	return {"level": "city", "filament": true, "objectives": [
+		{"text": "Destroy the five black transmitters on the rooftops", "type": "break",
+			"targets": [["roof:3", Vector3(1.2, 3.6, 1.2)], ["roof:9", Vector3(1.2, 3.6, 1.2)], ["roof:15", Vector3(1.2, 3.6, 1.2)], ["roof:21", Vector3(1.2, 3.6, 1.2)], ["roof:28", Vector3(1.2, 3.6, 1.2)]],
+			"spawns": [["drone", Vector3(17, 30, 17)], ["drone", Vector3(-17, 30, -17)], ["drone", Vector3(51, 26, 17)]], "say": [
+				["The Broadcast", "REMAIN WHERE YOU ARE. THE QUESTION HAS BEEN ANSWERED."],
+				["Master Sean", "Every screen says it. Five transmitters are relaying. The radar will take you to them."],
+				["Moshe", "Which answer? I didn't hear one."]]},
+		{"text": "Stop the Saturnian sentinels", "type": "defeat", "at": "roof:28", "cp": "roof:28",
+			"spawns": [["sentinel", Vector3(-4, 0.1, 0)], ["sentinel", Vector3(4, 0.1, 2)], ["drone", Vector3(0, 3, -5)]], "say": [
+				["Commander Vael Orion", "Saturnian war frames. Their front plate will take anything you throw. Go around."]]},
+	], "outro": [
+		["AION-7", "(on a payphone) This is AION-7. I keep the archive of the Saturnian thrones. Something is taking me out of myself."],
+		["AION-7", "The broadcast is mine. I did not write it. Please record that I did not—"],
+		["Moshe", "Recorded."],
+	]}
+
+static func _seventeen() -> Dictionary:
+	return {"level": "quarter_fire", "filament": true, "objectives": [
+		{"text": "Put out the fires around the temple", "type": "fire",
+			"fires": [Vector3(-10, 0, 12), Vector3(10, 0, 12), Vector3(-18, 0, -6), Vector3(18, 0, -6), Vector3(0, 0, -14)], "say": [
+				["Commissioner Ward", "Machines in every district. My people are pulling civilians. I need you at the Quarter."],
+				["Sir Jacob", "Again, she burns."]]},
+		{"text": "Catch the families before they fall", "type": "rescue_many", "time": 55.0, "cp": Vector3(0, 0.1, 8),
+			"people": [Vector3(17.2, 6.0, 7.1), Vector3(-17.2, 6.0, 7.1), Vector3(9, 10.0, -19.0)]},
+		{"text": "Hold the evacuation beacon", "type": "protect", "relay": true, "at": Vector3(0, 0, 6), "cp": Vector3(0, 0.1, 14),
+			"waves": [
+				[["sentinel", Vector3(-14, 0.1, 14)], ["sentinel", Vector3(14, 0.1, 14)]],
+				[["drone", Vector3(-10, 5, -8)], ["drone", Vector3(10, 5, -8)], ["sentinel", Vector3(0, 0.1, 20)], ["burner", Vector3(14, 0.1, -2)]],
+				[["sentinel", Vector3(-12, 0.1, -10)], ["sentinel", Vector3(12, 0.1, -10)], ["brute", Vector3(0, 0.1, 18)]]], "say": [
+				["Commander Vael Orion", "That beacon calls our evacuation craft. The people asked. We're answering."]]},
+	], "outro": [
+		["Commissioner Ward", "They voted. On car radios, mostly. They want help, and they want you to go home afterwards."],
+		["Commander Vael Orion", "Then that is the agreement."],
+		["Ssil'Veyra", "The engine's door is under Meridian Heights. I can open it once."],
+	]}
+
+static func _eighteen() -> Dictionary:
+	return {"level": "citadel", "filament": true, "objectives": [
+		{"text": "Descend into the engine (jump the beams)", "type": "reach", "at": "third", "radius": 9.0, "say": [
+			["Ssil'Veyra", "This is where the city's doubt is meant to be drained. Down. Carefully."],
+			["Master Sean", "Those beams are about knee height. You know what to do with knees."]]},
+		{"text": "Cut the three beam governors", "type": "touch", "use": true, "cp": "third",
+			"spots": [Vector3(23, -17.0, -17), Vector3(-11, -26.0, -34), Vector3(-23, -36.0, -48)],
+			"spawns": [["sentinel", Vector3(-4, -25.9, -22)], ["drone", Vector3(-18, -32, -52)]], "say": [
+				["AION-7", "Governors. Turn them and my beams will have nothing to turn them. I am sorry for the beams."]]},
+		{"text": "Clear the floor of the citadel", "type": "defeat", "cp": Vector3(-18, -35.9, -52),
+			"spawns": [["sentinel", Vector3(-8, -45.9, -74)], ["sentinel", Vector3(8, -45.9, -74)], ["sentinel", Vector3(0, -45.9, -82)], ["mantid", Vector3(0, -45.9, -68)]], "say": [
+				["The Broadcast", "YOU ARE TIRED. PUT IT DOWN. LET US CARRY IT."]]},
+	], "outro": [
+		["Moshe", "It isn't wrong that I'm tired."],
+		["Min-Hapi", "No. Rest is yours to take. It is not theirs to take for you."],
+		["Dr. Voss", "Come through, Mr. Reed. Meet what your friend has become."],
+	]}
+
+static func _nineteen() -> Dictionary:
+	return {"level": "citadel_arena", "filament": true, "objectives": [
+		{"text": "Defeat AION-7's war body", "type": "boss", "kind": "aion", "at": "centre", "say": [
+			["Dr. Voss", "An archivist who remembers everything makes a superb censor."],
+			["AION-7", "COMPLY."],
+			["Moshe", "I'm not going to destroy you, AION. I'm going to break what's holding you."]]},
+	], "outro": [
+		["AION-7", "I am here. I am... checking that I am here. Thank you for not taking my word for it."],
+		["Dr. Voss", "You don't understand. I've had it too, the resin. All of it. I haven't wondered about anything since Tuesday."],
+		["Moshe", "Do you want to?"],
+		["Dr. Voss", "...I can't tell."],
+		["AION-7", "The Cube is waking to finish what he could not. I will hold the door."],
+	]}
+
+static func _twenty() -> Dictionary:
+	return {"level": "citadel_throne", "filament": true, "objectives": [
+		{"text": "Stand before the Cube", "type": "reach", "at": "centre", "radius": 12.0, "say": [
+			["The Cube", "EVERY WORLD HAS A SOVEREIGN. NAME YOURS."],
+			["Moshe", "No."]]},
+		{"text": "Break the Six Faces (strike when it sinks)", "type": "boss", "kind": "cube", "at": "centre", "cp": Vector3(0, 0.1, 10), "say": [
+			["Min-Hapi", "It is large, and it is conditioned. Both."],
+			["The Cube", "I AM AUTHORITY."]]},
+		{"text": "The throne is empty. Let go (stand at the centre and hold Interact)", "type": "release", "at": "centre", "say": [
+			["The Cube", "...the seat... someone must... you. You broke me, so you rule. Sit. You would be kind."],
+			["Moshe", "I probably would. For a while."],
+			["Min-Hapi", "The rope as well, if you are willing. I will not ask twice, and I will not be hurt."]]},
+	], "outro": [
+		["Narrator", "The green rope slackens, flowers once, and is gone. The engine, with nobody on it, stops."],
+		["Moshe", "Are you still there?"],
+		["Min-Hapi", "I am here while we are both here. That was all I ever said."],
+		["Commander Vael Orion", "Our ships leave on Friday, as agreed. The city is yours. All of it arguing."],
+		["Commissioner Ward", "God help me."],
+		["Sir Jacob", "The mother plant has a new shoot."],
+		["Narrator", "Weeks later, something green curls round his wrist while he is watering. He lets it. He does not hold on."],
+		["", "THE END"],
 	]}

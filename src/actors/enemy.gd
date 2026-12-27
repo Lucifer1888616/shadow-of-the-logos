@@ -16,6 +16,9 @@ const KINDS := {
 	"image": {"hp": 24.0, "speed": 3.6, "dmg": 8.0, "range": 2.2, "windup": 0.8, "cloth": "image", "bulk": 1.2},
 	"mantis": {"hp": 420.0, "speed": 5.0, "dmg": 15.0, "range": 3.2, "windup": 0.6, "cloth": "mantis", "bulk": 1.2},
 	"hollow": {"hp": 400.0, "speed": 6.5, "dmg": 13.0, "range": 2.0, "windup": 0.5, "cloth": "hollow", "bulk": 1.04},
+	"sentinel": {"hp": 60.0, "speed": 3.4, "dmg": 12.0, "range": 1.9, "windup": 0.6, "cloth": "sentinel", "bulk": 1.18},
+	"aion": {"hp": 520.0, "speed": 4.0, "dmg": 16.0, "range": 4.0, "windup": 0.8, "cloth": "aion", "bulk": 1.4},
+	"cube": {"hp": 600.0, "speed": 0.0, "dmg": 14.0, "range": 20.0, "windup": 0.8},
 	"drone": {"hp": 28.0, "speed": 5.0, "dmg": 8.0, "range": 12.0, "windup": 0.7},
 	"jackal": {"hp": 320.0, "speed": 5.0, "dmg": 16.0, "range": 2.4, "windup": 0.7, "cloth": "jackal", "bulk": 1.5},
 }
@@ -65,7 +68,7 @@ func _ready() -> void:
 		drone_body = Node3D.new()
 		add_child(drone_body)
 		rotors = Props.drone(drone_body)
-	else:
+	elif kind != "cube":
 		model = Humanoid.new().build(spec.cloth, spec.bulk)
 		model.position.y = -0.85
 		if kind == "brute":
@@ -77,6 +80,9 @@ func _ready() -> void:
 		if kind in ["mantis", "image"]:
 			model.scale = Vector3.ONE * 1.4
 			girth = 0.45
+		if kind == "aion":
+			model.scale = Vector3.ONE * 1.8
+			girth = 0.8
 		if kind == "serpent":
 			model.scale = Vector3.ONE * 1.35
 			girth = 0.45
@@ -298,7 +304,7 @@ func _slide() -> void:
 
 ## Bosses cannot be taken down, thrown or suspended.
 func is_boss() -> bool:
-	return kind in ["jackal", "serpent", "mantis", "hollow"]
+	return kind in ["jackal", "serpent", "mantis", "hollow", "aion", "cube"]
 
 ## Overridden by bosses so that a late dodge can be judged.
 func about_to_strike(_distance: float) -> bool:
@@ -370,6 +376,12 @@ func hit(dmg: float, knock: Vector3, heavy: bool) -> void:
 	if is_dead() or state == E.SUSPENDED:
 		return
 	var unaware := not aware
+	# A sentinel's plate turns blows from the front, unless it is tied.
+	if kind == "sentinel" and aware and state != E.BOUND and knock.length() > 0.1 and knock.normalized().dot(facing) < -0.45:
+		dmg *= 0.2
+		level.player.toast("Its plate holds - get behind, or tie it")
+		knock *= 0.2
+		heavy = false
 	alert()
 	hp -= dmg * (2.0 if unaware else 1.0)
 	_impact(heavy)

@@ -6,7 +6,10 @@
   wall jump, ceiling crawl; swinging in both modes; zipping onto walls.
 - Punch combo, binding shot, yank, brute armour, takedown, barrier, enemy
   attacks, death and checkpoint retry.
-- Missions 1-15 reach their ending and every checkpoint loads safely.
+- All 20 missions reach their ending and every checkpoint loads safely; the last
+  rolls the credits.
+- Sentinel front armour, sweeping beams, AION-7's phases, all six Faces of the
+  Cube, and letting go.
 - Moving and phantom platforms, the false-goddess puzzle, Mantis Prime's and
   the Hollow Prophet's phases.
 - Trains hit and can be halted; the escort waits, walks and can be lost;
@@ -45,11 +48,16 @@ directly. They prove the scripting, not that the fights are fun or fair.
 The game presents cannabis favourably and centrally. Expect a mature age rating,
 and check each store's and country's rules on drug content before release.
 
+## Before calling it finished
+
+A person needs to play all twenty missions. Expect unreachable spots, fights
+that are too hard or too easy, and camera trouble the tests cannot see.
+
 ## Missing from the brief
 
-- Missions 16-20 and two of the six bosses (AION-7 and the Cube Incarnate). The Broker (mission 4) is a lesser
+- The Broker (mission 4) is a lesser
   boss with no phases.
-- Missions 4-9 and 11-15 have not been walked by the button-only bot, and no mission's
+- The button-only bot has walked only parts of missions 1, 2 and 10. No mission's
   difficulty is tuned (the Mother Plant, the escort and the Serpent most of all).
 - The escorted scientist walks a straight line and ignores traffic.
 - Districts: Meridian Heights is only its tower; Subterranean Asterion only the
