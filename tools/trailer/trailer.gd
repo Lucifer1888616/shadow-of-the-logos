@@ -319,7 +319,7 @@ func run() -> void:
 	ui.say("AVAILABLE NOW ON GITHUB!", Vector2(512, 590), 56, Color(1.0, 0.86, 0.1), false, -0.03)
 	ui.say("LINUX  +  WINDOWS", Vector2(512, 660), 36, Color.WHITE, false, 0.0)
 	await line("buy", 0.6)
-	ui.small("All 20 missions included. No human has finished them yet. Mature content: cannabis themes. For adults only. Do not operate heavy rope.")
+	ui.small("All 20 missions included. Mature content: cannabis themes. For adults only. Do not operate heavy rope.")
 	await line("fine", 3.4)
 	cut()
 	ui.card = "black"
