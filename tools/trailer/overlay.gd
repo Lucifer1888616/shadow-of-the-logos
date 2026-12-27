@@ -9,7 +9,7 @@ var t := 0.0
 
 func _process(delta: float) -> void:
 	t += delta
-	fine_x -= delta * 150.0
+	fine_x -= delta * 205.0
 	queue_redraw()
 
 func clear() -> void:

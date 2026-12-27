@@ -320,7 +320,7 @@ func run() -> void:
 	ui.say("LINUX  +  WINDOWS", Vector2(512, 660), 36, Color.WHITE, false, 0.0)
 	await line("buy", 0.6)
 	ui.small("All 20 missions included. No human has finished them yet. Mature content: cannabis themes. For adults only. Do not operate heavy rope.")
-	await line("fine", 2.2)
+	await line("fine", 3.4)
 	cut()
 	ui.card = "black"
 	await secs(0.5)
