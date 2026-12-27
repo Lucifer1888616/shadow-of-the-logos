@@ -92,6 +92,9 @@ func unload() -> void:
 	runner = null
 	hud.player = null
 	hud.runner = null
+	# Banners belong to the level that raised them.
+	hud.toast_t = 0.0
+	hud.title_t = 0.0
 
 func _make_level(kind: String) -> Level:
 	var l: Level

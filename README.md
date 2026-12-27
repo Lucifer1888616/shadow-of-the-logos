@@ -9,11 +9,21 @@ rope, and guards her sacred herb. Godot 4.7, Compatibility renderer, GDScript on
 scripts and screenshots; **no person has played it through yet.** See
 [docs/STATUS.md](docs/STATUS.md).
 
+![Ganja Man, a rooftop swing and Seven Leaves](docs/images/screens.png)
+
+**Mature content:** cannabis is a central theme of the story.
+
 ## Play
 
-Install [Godot 4.7](https://godotengine.org/download), open `project.godot` and
-press F5. No ready-made builds are published here. To make your own, see
-[Develop](#develop).
+Download a build, unzip it and run the file inside:
+
+- [Linux](downloads/ganja-man-linux.zip): `shadow-of-the-logos.x86_64`
+- [Windows](downloads/ganja-man-windows.zip): `shadow-of-the-logos.exe`. Unsigned
+  (**More info**, then **Run anyway**) and not yet run on Windows.
+
+From source: install [Godot 4.7](https://godotengine.org/download), open
+`project.godot` and press F5. Licences for what the builds contain are in
+[downloads/NOTICES.md](downloads/NOTICES.md).
 
 ## Controls
 
