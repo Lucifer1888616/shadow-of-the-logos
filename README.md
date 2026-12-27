@@ -26,6 +26,9 @@ Download a build, unzip it and run the file inside:
 - [Linux](downloads/ganja-man-linux.zip): `shadow-of-the-logos.x86_64`
 - [Windows](downloads/ganja-man-windows.zip): `shadow-of-the-logos.exe`. Unsigned
   (**More info**, then **Run anyway**) and not yet run on Windows.
+- [macOS](downloads/ganja-man-macos.zip): `Pleiadian Wars- Shadow of the Logos.app`,
+  for Intel and Apple Silicon. Not notarised and not yet run on a Mac. Open it
+  once, then allow it under **System Settings > Privacy & Security**.
 
 From source: install [Godot 4.7](https://godotengine.org/download), open
 `project.godot` and press F5. Licences for what the builds contain are in
@@ -78,4 +81,4 @@ To look over every model and pose:
 `godot --path . --rendering-driver opengl3 tests/models.tscn -- /some/folder`
 
 Build (needs export templates): `godot --headless --path . --export-release Linux`
-and the same with `Windows`.
+and the same with `Windows` or `macOS`.
