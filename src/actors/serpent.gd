@@ -28,6 +28,9 @@ func healing() -> float:
 		rate += 14.0
 	return rate
 
+func about_to_strike(d: float) -> bool:
+	return mode in ["lunge", "sweep_up"] and d < 5.0
+
 func bind() -> void:
 	if is_dead():
 		return

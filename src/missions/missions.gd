@@ -11,7 +11,7 @@ const TITLES := [
 	"The Saturnian Broadcast", "City Under Siege", "Descent into the Hidden Citadel",
 	"The Avatar of the Black Cube", "Beyond the False Absolute",
 ]
-const BUILT := 10
+const BUILT := 15
 
 static func get_mission(i: int) -> Dictionary:
 	match i:
@@ -24,7 +24,12 @@ static func get_mission(i: int) -> Dictionary:
 		6: return _seven()
 		7: return _eight()
 		8: return _nine()
-		_: return _ten()
+		9: return _ten()
+		10: return _eleven()
+		11: return _twelve()
+		12: return _thirteen()
+		13: return _fourteen()
+		_: return _fifteen()
 
 static func _one() -> Dictionary:
 	return {"level": "undercroft", "filament": false, "objectives": [
@@ -283,5 +288,116 @@ static func _ten() -> Dictionary:
 		["Dr. Voss", "(from a helicopter) The tower was a rehearsal. The Architects have a far better theatre."],
 		["Commander Vael Orion", "Architects. He has the Mantids."],
 		["Min-Hapi", "You broke a mouth, not the wish to speak for everyone. Rest. Then look again."],
-		["", "End of Act II. Missions 11 to 20 are not yet made."],
+		["", "End of Act II."],
+	]}
+
+static func _eleven() -> Dictionary:
+	return {"level": "construct", "filament": true, "objectives": [
+		{"text": "Cross to the next island", "type": "reach", "at": "second", "radius": 10.0, "say": [
+			["", "One moment a rooftop. The next, a sky with no city in it."],
+			["Ssil'Veyra", "Be still a moment. I am an Architect, and not one of those who took you."],
+			["Moshe", "Why should I believe that?"],
+			["Ssil'Veyra", "You should not, yet. Walk, and judge me as you go."]]},
+		{"text": "Clear the Directorate's attendants", "type": "defeat", "cp": "second",
+			"spawns": [["mantid", Vector3(-6, 0.1, 5)], ["mantid", Vector3(6, 0.1, 5)], ["mantid", Vector3(0, 0.1, 2)]], "say": [
+				["Attendant", "The subject is out of position."]]},
+		{"text": "Reach the third island", "type": "reach", "at": "third", "radius": 9.0, "cp": "second", "say": [
+			["Ssil'Veyra", "That platform moves. The pink ones ahead are only sometimes so. Watch them breathe before you trust them."]]},
+		{"text": "Break the three projectors", "type": "break", "cp": "third",
+			"targets": [[Vector3(17, 5.5, -22), Vector3(1.0, 3.0, 1.0)], [Vector3(27, 5.5, -14), Vector3(1.0, 3.0, 1.0)], [Vector3(-12, 9.5, -46), Vector3(1.0, 3.0, 1.0)]],
+			"spawns": [["mantid", Vector3(20, 4.1, -20)], ["mantid", Vector3(-3, 8.1, -44)], ["drone", Vector3(22, 8, -14)]], "say": [
+				["Ssil'Veyra", "Three instruments hold this scene. A made world is still a world; we break the holding, not the people in it."]]},
+		{"text": "Reach the far island", "type": "reach", "at": "last", "radius": 14.0, "cp": Vector3(-6, 8.1, -46)},
+	], "outro": [
+		["Dr. Voss", "Welcome, Mr. Reed. Here nobody has to wonder whether it's real. We tell them."],
+		["Ssil'Veyra", "His patron is near. It will offer you what you want most."],
+	]}
+
+static func _twelve() -> Dictionary:
+	return {"level": "construct_arena", "filament": true, "objectives": [
+		{"text": "Find the true Min-Hapi (count her arms)", "type": "discern",
+			"spots": [Vector3(-11, 0, 0), Vector3(-6, 0, -5), Vector3(0, 0, -7), Vector3(6, 0, -5), Vector3(11, 0, 0)],
+			"arms": [6, 8, 6, 7, 8], "say": [
+				["Min-Hapi?", "Rest, my prophet. There is nothing left to question."],
+				["Min-Hapi?", "Come to me. I will decide for you."],
+				["Moshe", "She has never once offered that."],
+				["Ssil'Veyra", "Look at them. How many arms has your Goddess?"]]},
+		{"text": "Defeat Mantis Prime", "type": "boss", "kind": "mantis", "at": "arena", "cp": Vector3(0, 0.1, 6), "say": [
+			["Min-Hapi", "You looked, and did not simply wish. Good."],
+			["Mantis Prime", "I built the walls of ten thousand minds. They thanked me."],
+			["Moshe", "Did you give them a way to say no?"],
+			["Mantis Prime", "Why would a wall need one?"]]},
+	], "outro": [
+		["Mantis Prime", "You will wake. You cannot prove you have woken."],
+		["Moshe", "No. I'll keep checking."],
+		["Ssil'Veyra", "Before we fell, it took a cutting from your rope. It has grown something with it."],
+	]}
+
+static func _thirteen() -> Dictionary:
+	return {"level": "quarter", "filament": true, "objectives": [
+		{"text": "Catch the people the False Prophet strung up", "type": "rescue_many", "time": 60.0,
+			"people": [Vector3(17.2, 6.0, 7.1), Vector3(-17.2, 6.0, 7.1), Vector3(-9, 10.0, -19.0)], "say": [
+				["Commissioner Ward", "Forty witnesses say you robbed the market and hung the grocer off a pillar."],
+				["Moshe", "I was in another universe."],
+				["Commissioner Ward", "That's going in the report as 'out of town'."]]},
+		{"text": "Show the market who you are: stop the looters", "type": "defeat", "at": "market",
+			"spawns": [["mantid", Vector3(-9, 0.1, -3)], ["mantid", Vector3(9, 0.1, -3)], ["thug", Vector3(0, 0.1, -9)], ["gunner", Vector3(0, 0.1, -16)]], "say": [
+				["Grower", "You've got a nerve coming back here."],
+				["Moshe", "Then watch what I do with it."]]},
+		{"text": "Defeat the Hollow Prophet", "type": "boss", "kind": "hollow", "at": Vector3(0, 0.1, 0), "cp": Vector3(0, 0.1, 12), "say": [
+			["The Hollow Prophet", "I am you without the hesitating."],
+			["Moshe", "The hesitating is where the compassion goes."]]},
+	], "outro": [
+		["Narrator", "The black rope slackens. What is under it has no face of its own."],
+		["The Hollow Prophet", "What do I do now?"],
+		["Moshe", "I don't know. You get to ask."],
+		["Min-Hapi", "You did not call it nothing. That was rightly done."],
+	]}
+
+static func _fourteen() -> Dictionary:
+	return {"level": "tower", "filament": true, "objectives": [
+		{"text": "Climb to the second terrace", "type": "reach", "at": "second", "radius": 30.0, "say": [
+			["Commander Vael Orion", "My fleet has waited a long while for a clear line to this world. The tower Voss built will serve."],
+			["Moshe", "A clear line for what?"],
+			["Commander Vael Orion", "To ask your people what they want. Before anyone tells them."]]},
+		{"text": "Align the three Pleiadian mirrors", "type": "touch", "use": true, "cp": "second",
+			"spots": [Vector3(7.5, 48.0, 7.5), Vector3(-7.5, 48.0, -7.5), Vector3(7.5, 48.0, -7.5)],
+			"spawns": [["mantid", Vector3(-7.5, 48.1, 3)], ["drone", Vector3(0, 52, -10)]], "say": [
+				["Master Sean", "Three mirrors. Turn each one until it hums."]]},
+		{"text": "Reach the top", "type": "reach", "at": "crown", "radius": 9.0, "cp": "second"},
+		{"text": "Protect the relay while it sends", "type": "protect", "relay": true, "at": Vector3(0, 72.0, -2), "cp": "crown",
+			"waves": [
+				[["mantid", Vector3(-4, 72.1, 4)], ["mantid", Vector3(4, 72.1, 4)]],
+				[["drone", Vector3(-6, 76, 6)], ["drone", Vector3(6, 76, -6)], ["amphi", Vector3(4, 72.1, -4)]],
+				[["mantid", Vector3(-4, 72.1, -4)], ["mantid", Vector3(4, 72.1, 3)], ["brute", Vector3(0, 72.1, 4.5)]]], "say": [
+				["Commander Vael Orion", "Sending. Hold them off the relay."]]},
+	], "outro": [
+		["Commander Vael Orion", "They answered. Aid, if you ask it. Withdrawal, if you don't."],
+		["Moshe", "Ask the city. Not me."],
+		["Commissioner Ward", "Somebody had better tell me how to hold a referendum about aliens."],
+		["Sir Jacob", "Moshe. Something's coming down on the temple. All of it."],
+	]}
+
+static func _fifteen() -> Dictionary:
+	return {"level": "quarter", "filament": true, "objectives": [
+		{"text": "Wake the four ward stones", "type": "touch", "use": true,
+			"spots": [Vector3(-20, 0, 20), Vector3(20, 0, 20), Vector3(20, 0, -20), Vector3(-20, 0, -20)], "say": [
+				["Sir Jacob", "The growers are inside. Wake the old stones and the walls will hold a while."],
+				["Grower", "We're not leaving her, Ganja Man."]]},
+		{"text": "Break the Covenant's siege engines", "type": "break", "cp": Vector3(0, 0.1, 10),
+			"targets": [[Vector3(-24, 1.7, 0), Vector3(1.4, 3.4, 1.4)], [Vector3(24, 1.7, 0), Vector3(1.4, 3.4, 1.4)], [Vector3(0, 1.7, 26), Vector3(1.4, 3.4, 1.4)]],
+			"spawns": [["brute", Vector3(-20, 0.1, 4)], ["burner", Vector3(20, 0.1, 4)], ["mantid", Vector3(-4, 0.1, 22)], ["gunner", Vector3(4, 0.1, 22)], ["drone", Vector3(0, 6, -10)]], "say": [
+				["Master Sean", "Three engines. They're what's shaking the roof."]]},
+		{"text": "Hold the Mother Plant", "type": "protect", "at": Vector3(0, 0, 0), "cp": Vector3(0, 0.1, 8),
+			"waves": [
+				[["thug", Vector3(-12, 0.1, 14)], ["thug", Vector3(12, 0.1, 14)], ["burner", Vector3(0, 0.1, 20)]],
+				[["amphi", Vector3(-16, 0.1, -2)], ["amphi", Vector3(16, 0.1, -2)], ["mantid", Vector3(0, 0.1, 17)], ["drone", Vector3(8, 4, 8)]],
+				[["mantid", Vector3(-10, 0.1, -12)], ["mantid", Vector3(10, 0.1, -12)], ["brute", Vector3(0, 0.1, 17)], ["burner", Vector3(14, 0.1, 10)]],
+				[["broker", Vector3(0, 0.1, 18)], ["brute", Vector3(-12, 0.1, 8)], ["brute", Vector3(12, 0.1, 8)]]], "say": [
+				["Min-Hapi", "They have been told there is nothing to ask. Some of them will remember otherwise. Spare what you can."]]},
+	], "outro": [
+		["Narrator", "Near dawn, one of the besiegers stops and asks what he is doing here. Then another."],
+		["Sir Jacob", "The temple stands. Most of it."],
+		["Commander Vael Orion", "The sky, Moshe. Every screen in the city has gone black. Cube black."],
+		["", "End of Act III. Missions 16 to 20 are not yet made."],
 	]}

@@ -51,7 +51,7 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
-	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_act_one, test_act_two, test_tower, test_missions, test_boss, test_challenges, test_saves]:
+	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_act_one, test_act_two, test_tower, test_act_three, test_missions, test_boss, test_challenges, test_saves]:
 		print("== ", t.get_method())
 		await t.call()
 	print("\n%d checks, %d failures" % [checks, fails])
@@ -66,7 +66,7 @@ func test_models() -> void:
 	for k in Humanoid.GEAR:
 		var f := Humanoid.new().build(k, 1.0)
 		var c := f.triangle_count()
-		var limit := 1500 if k in ["jackal", "minhapi"] or k == "unmasked" or k.begins_with("suit") else 1200
+		var limit := 1500 if k in ["jackal", "minhapi", "hollow"] or k == "unmasked" or k.begins_with("suit") else 1200
 		ok(c >= 300 and c <= limit, "%s: %d triangles" % [k, c])
 		f.free()
 	var goddess := MinHapi.new().appear()
@@ -534,7 +534,7 @@ func test_act_one() -> void:
 		await get_tree().physics_frame
 		if R().over:
 			break
-	ok(R().over and R().fail_reason == "The Mother Plant burned", "left alone, burners destroy the plant (%s)" % R().fail_reason)
+	ok(R().over and R().fail_reason == "The Mother Plant was lost", "left alone, burners destroy the plant (%s)" % R().fail_reason)
 
 func test_act_two() -> void:
 	# Trains hit, warn and can be stopped.
@@ -638,12 +638,97 @@ func test_tower() -> void:
 	release()
 	ok(up, "and to the top (%.0f m)" % P().global_position.y)
 
+func test_act_three() -> void:
+	# Platforms that move, platforms that are not there.
+	await start("mission", 10)
+	var movers: Array = main.level.find_children("*", "", true, false).filter(func(n): return n is Construct.Mover)
+	var m: Construct.Mover = movers[0]
+	P().teleport(m.position + Vector3(0, 0.6, 0))
+	await frames(30)
+	var rode := P().global_position - m.position
+	await frames(90)
+	ok(P().state == Player.S.GROUND and (P().global_position - m.position).distance_to(rode) < 1.2, "a moving platform carries Moshe")
+	var ghost: Construct.Phantom = main.level.find_children("*", "", true, false).filter(func(n): return n is Construct.Phantom)[0]
+	var solid := 0
+	var gone := 0
+	for i in 420:
+		await get_tree().physics_frame
+		if ghost.shape.disabled:
+			gone += 1
+		else:
+			solid += 1
+	ok(solid > 100 and gone > 60, "a phantom platform comes and goes")
+	P().teleport(Vector3(40, 0, 40))
+	await frames(240)
+	ok(P().state != Player.S.DEAD and P().global_position.y > -5.0, "falling out of the world returns to solid ground")
+	# Discernment.
+	await start("mission", 11)
+	var v: Visions = R().visions
+	ok(v.figures.size() == 5 and v.figures.filter(func(f): return f.arm_count() == 7).size() == 1, "one of five images has seven arms")
+	var fake: MinHapi = v.figures[0]
+	var before := get_tree().get_nodes_in_group("enemy").size()
+	v.touch(fake)
+	await frames(10)
+	ok(get_tree().get_nodes_in_group("enemy").size() == before + 2 and R().step == 0, "a false image wakes its makers")
+	# Mantis Prime.
+	await start("mission", 11, 1)
+	var mantis := R().boss as Mantis
+	ok(mantis != null, "Mantis Prime appears")
+	P().teleport(Vector3(0, 0.1, 6))
+	mantis.aware = true
+	mantis.mode = "stalk"
+	mantis.mode_t = 0.05
+	await frames(12)
+	ok(mantis.mode == "cast" and not mantis.spikes.is_empty(), "it raises spikes under Moshe")
+	var full := P().hp
+	P().invuln = 0.0
+	await frames(70)
+	ok(P().hp < full, "they hurt if he stands there")
+	mantis.bind()
+	ok(mantis.mode == "held", "tying it breaks the working")
+	mantis.hit(mantis.hp - mantis.max_hp * 0.6, Vector3.ZERO, true)
+	await frames(10)
+	ok(mantis.phase == 2 and mantis.images.size() == 3, "it divides into images")
+	mantis.mode = "held"
+	mantis.hit(mantis.hp - mantis.max_hp * 0.3, Vector3.ZERO, true)
+	mantis.mode = "pull"
+	mantis.mode_t = 1.0
+	P().teleport(mantis.global_position + Vector3(0, -0.8, 12))
+	var d := P().global_position.distance_to(mantis.global_position)
+	await frames(30)
+	ok(mantis.phase == 3 and P().global_position.distance_to(mantis.global_position) < d - 2.0, "and pulls the world in")
+	mantis.hit(9999, Vector3.ZERO, true)
+	await frames(10)
+	ok(R().step == 2, "defeating it ends mission 12")
+	# The Hollow Prophet.
+	await start("mission", 12, 2)
+	var h := R().boss as Hollow
+	ok(h != null, "the Hollow Prophet appears")
+	P().teleport(Vector3(0, 0.1, 14))
+	h.aware = true
+	h.mode = "stalk"
+	h.mode_t = 9.0
+	h.hit(h.max_hp * 0.7, Vector3.ZERO, true)
+	await frames(3)
+	ok(h.phase == 2 and h.shrouded, "phase 2 wraps it in black rope")
+	var hp := h.hp
+	h.hit(50, Vector3.ZERO, true)
+	ok(h.hp == hp, "blows do not pass the shroud")
+	P().teleport(h.global_position + Vector3(0, -0.8, 4))
+	P().bloom = 100.0
+	P().seven_leaves()
+	await frames(3)
+	ok(not h.shrouded, "Seven Leaves tears it")
+	h.hit(9999, Vector3.ZERO, true)
+	await frames(10)
+	ok(R().step == 3, "defeating it ends mission 13")
+
 func test_missions() -> void:
 	Game.new_progress()
 	for m in Missions.BUILT:
 		await start("mission", m)
 		var guard := 0
-		while not R().over and guard < 700:
+		while not R().over and guard < 900:
 			guard += 1
 			var o: Dictionary = R().obj
 			P().hp = P().max_hp
@@ -671,6 +756,13 @@ func test_missions() -> void:
 				R().boss.die()
 			elif o.type in ["stealth", "protect"]:
 				clear_enemies()
+			elif o.type == "discern":
+				for f in R().visions.figures:
+					if f.arms == 7:
+						P().teleport(f.global_position + Vector3(0, 0.1, 1.0))
+						break
+				await frames(10)
+				await tap("interact")
 			elif o.type == "touch":
 				if not R().spots.is_empty():
 					var spot: Node3D = R().spots[0]

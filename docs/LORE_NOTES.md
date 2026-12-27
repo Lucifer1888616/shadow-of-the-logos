@@ -24,6 +24,12 @@ rewritten missions are new. The Noetic Filament now takes the form of the rope.
 He wears a half mask painted as a skull's jaw, has blue eyes and a shaved head.
 The herb is kept conditioned, not a new absolute, to stay within the framework.
 
+## Act III
+
+Ssil'Veyra is the books' dissident Architect; its appearance and lines here are
+new. Mantis Prime and a "Mantid Directorate" come from the development brief,
+not the books.
+
 ## New, not found in the books
 
 New Asterion and its districts, the Noetic Filament, the Iron Jackal, Commander

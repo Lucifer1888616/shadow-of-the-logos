@@ -74,10 +74,16 @@ class Sapling extends Node3D:
 	var level: Level
 	var hp := 220.0
 	var max_hp := 220.0
+	var relay := false
 
 	func _ready() -> void:
 		add_to_group("sapling")
-		Props.cannabis(self, Vector3.ZERO, 3.4)
+		if relay:
+			MeshKit.inst(MeshKit.loft([[3.0, 0.12, 0.12], [0.0, 0.5, 0.5]], 6), Mats.get_mat("metal"), Vector3.ZERO, self)
+			MeshKit.inst(MeshKit.loft([[3.6, 0.9, 0.9], [3.1, 0.15, 0.15]], 10), Mats.color(Color(0.7, 0.85, 1.0), 0.5), Vector3.ZERO, self)
+			MeshKit.inst(MeshKit.box(Vector3.ONE * 0.35), Mats.color(Color(0.4, 0.9, 1.0), 1.0), Vector3(0, 4.1, 0), self)
+		else:
+			Props.cannabis(self, Vector3.ZERO, 3.4)
 		for i in 6:
 			var a := i * TAU / 6.0
 			MeshKit.inst(MeshKit.box(Vector3(0.7, 0.35, 0.3)), Mats.color(Color(0.62, 0.5, 0.3)), Vector3(cos(a) * 0.85, 0.17, sin(a) * 0.85), self).rotation.y = -a + PI * 0.5

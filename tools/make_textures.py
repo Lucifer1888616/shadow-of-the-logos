@@ -314,6 +314,9 @@ def characters():
     character("broker", (34, 32, 40), (150, 40, 52), (232, 196, 90), skin=(198, 150, 120), hair=(190, 190, 196), glove=(30, 26, 30), style="coat", beard=True)
     character("amphi", (46, 96, 76), (170, 190, 130), (230, 200, 60), skin=(74, 140, 96), hair=(40, 90, 66), eye=(255, 190, 30), glove=(70, 130, 90), boot=(40, 80, 60), style="armor")
     character("serpent", (206, 218, 196), (120, 160, 130), (200, 90, 70), skin=(216, 228, 204), hair=(150, 180, 150), eye=(255, 40, 40), glove=(190, 210, 180), style="armor")
+    character("mantid", (110, 130, 60), (190, 180, 110), (150, 70, 190), skin=(150, 168, 84), hair=(90, 100, 50), eye=(210, 60, 230), glove=(130, 150, 70), boot=(80, 90, 46), style="armor")
+    character("mantis", (188, 178, 140), (120, 80, 150), (226, 90, 220), skin=(210, 204, 170), hair=(150, 140, 110), eye=(255, 40, 220), glove=(170, 160, 120), style="armor")
+    character("hollow", (14, 12, 18), (40, 24, 52), (110, 60, 150), skin=(96, 92, 108), hair=(20, 16, 26), eye=(230, 230, 255), glove=(26, 18, 34), skull=True, shaved=True, style="hero", emblem_on=True)
     character("minhapi", (232, 228, 214), (232, 188, 72), (48, 170, 170), skin=(24, 122, 80), hair=(10, 10, 14), eye=(255, 210, 60), glove=(24, 122, 80), boot=(226, 180, 60), style="plain")
 
 def minhapi_fix():

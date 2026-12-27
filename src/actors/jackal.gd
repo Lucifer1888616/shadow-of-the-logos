@@ -28,6 +28,9 @@ func _ready() -> void:
 		Mats.get_mat("white", false, Color(0.8, 0.3, 1.0, 0.4), 0.8), Vector3(0, 1.4, 0), self)
 	shield.visible = false
 
+func about_to_strike(d: float) -> bool:
+	return mode in ["charge", "swipe_up"] and d < 5.0
+
 func bind() -> void:
 	if phase == 3 and mode == "slam_up":
 		stun = 3.5

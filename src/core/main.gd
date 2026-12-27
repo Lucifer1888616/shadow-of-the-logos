@@ -105,6 +105,9 @@ func _make_level(kind: String) -> Level:
 	elif kind in ["subway", "lab"]:
 		l = Underground.new()
 		(l as Underground).lab = kind == "lab"
+	elif kind.begins_with("construct"):
+		l = Construct.new()
+		(l as Construct).arena = kind == "construct_arena"
 	elif kind == "tower":
 		l = Tower.new()
 	else:

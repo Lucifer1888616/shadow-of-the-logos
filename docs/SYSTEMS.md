@@ -17,6 +17,7 @@
 | `src/world/traffic.gd` | Pedestrians and moving cars |
 | `src/world/harbor.gd` | Iron Harbor |
 | `src/world/hazards.gd` | Fire, the Mother Plant, caged growers |
+| `src/world/construct.gd`, `visions.gd` | The Mantid artificial world, the false-goddess puzzle |
 | `src/world/transit.gd` | Subway trains, the escorted scientist |
 | `src/world/underground.gd`, `tower.gd` | Subway, laboratory, Meridian Tower |
 | `src/world/level.gd` | `block()` geometry merged per texture and region, baked light and shadows |
@@ -40,7 +41,7 @@ and sloped surfaces are not handled.
 
 Add objectives in `missions.gd`. Types: `reach`, `use`, `stat`, `defeat`,
 `break`, `rescue`, `chase`, `boss`, `stealth`, `free`, `fire`, `rescue_many`,
-`protect`, `touch`, `escort`. `cp` sets the checkpoint; `say` is dialogue.
+`protect`, `touch`, `escort`, `discern`. `cp` sets the checkpoint; `say` is dialogue.
 Raise `BUILT` and add the mission to `tests/test.gd`'s loop (automatic up to `BUILT`).
 
 ## Enemies

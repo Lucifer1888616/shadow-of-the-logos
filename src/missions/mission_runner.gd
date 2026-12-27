@@ -24,6 +24,7 @@ var courier: Node3D
 var boss: Enemy
 var spots: Array = []
 var escort: Transit.Escort
+var visions: Visions
 var stat_base := 0
 var over := false
 var fail_reason := ""
@@ -214,6 +215,19 @@ func _begin_step() -> void:
 			escort.died.connect(func(): _fail("The scientist was killed"))
 			level.add_child(escort)
 			waves_left = obj.waves.duplicate()
+		"discern":
+			visions = Visions.new()
+			visions.level = level
+			level.add_child(visions)
+			visions.setup(obj.spots, obj.arms)
+			visions.chosen.connect(func():
+				visions.queue_free()
+				_advance())
+			visions.deceived.connect(func(at: Vector3):
+				p.toast("A false image")
+				for off in [-3.0, 3.0]:
+					var e := level.enemy("mantid", at + Vector3(off, 0.9, 4.0), "guards")
+					e.call_deferred("alert"))
 		"stealth":
 			alarmed = false
 			for s in obj.lookouts:
@@ -254,9 +268,10 @@ func _begin_step() -> void:
 				people.append(c)
 		"protect":
 			sapling = Hazards.Sapling.new()
+			sapling.relay = obj.get("relay", false)
 			sapling.level = level
 			sapling.position = resolve(obj.at)
-			sapling.died.connect(func(): _fail("The Mother Plant burned"))
+			sapling.died.connect(func(): _fail("The relay was destroyed" if sapling.relay else "The Mother Plant was lost"))
 			level.add_child(sapling)
 			waves_left = obj.waves.duplicate()
 			_set_target(resolve(obj.at) + Vector3(0, 3.0, 0))
@@ -316,6 +331,22 @@ func _solid(b: Breakable) -> void:
 	b.add_child(body)
 
 func _boss_phase(n: int) -> void:
+	if boss is Mantis:
+		if n == 2:
+			say([["Mantis Prime", "Which of me did you strike?"], ["Min-Hapi", "Only one of them asks. Listen for it."]])
+			level.health(Vector3(-12, 0.8, -4))
+		else:
+			say([["Mantis Prime", "Then the floor will bring you to me."], ["Master Sean", "Dash or swing against the pull. Tie it mid-working to break it."]])
+			level.health(Vector3(12, 0.8, -4))
+		return
+	if boss is Hollow:
+		if n == 2:
+			say([["The Hollow Prophet", "I do not doubt. That is why I will hold."], ["Master Sean", "A shroud of black rope. Slam it, or give it all seven leaves."]])
+			level.player.gain(100.0)
+		else:
+			say([["The Hollow Prophet", "Seven."], ["Moshe", "It learned that from me. Get out of the ring."]])
+			level.health(Vector3(10, 0.8, 6))
+		return
 	if boss is Serpent:
 		_serpent_phase(boss as Serpent, n)
 		return
@@ -371,7 +402,7 @@ func _fail(reason: String) -> void:
 ## S, A, B or C from speed, injuries and the longest chain.
 func rank() -> String:
 	var p := level.player
-	var par: float = [200.0, 210.0, 240.0, 300.0, 300.0, 280.0, 300.0, 280.0, 320.0, 330.0][index]
+	var par: float = [200.0, 210.0, 240.0, 300.0, 300.0, 280.0, 300.0, 280.0, 320.0, 330.0, 300.0, 320.0, 320.0, 340.0, 420.0][index]
 	var score := 0.0
 	score += clampf(2.0 - elapsed / par, 0.0, 1.0) * 40.0
 	score += clampf(1.0 - p.hurt_total / 150.0, 0.0, 1.0) * 40.0
@@ -522,6 +553,13 @@ func _process(delta: float) -> void:
 			if escort.arrived and get_tree().get_nodes_in_group(group).is_empty():
 				escort.queue_free()
 				_advance()
+		"discern":
+			if is_instance_valid(visions):
+				var f := visions.near(p.global_position)
+				p.prompt = "[%s] Reach out to her" % Game.binding_name("interact") if f else ""
+				if f and p.pressed("interact"):
+					p.prompt = ""
+					visions.touch(f)
 		"stealth":
 			var watch := get_tree().get_nodes_in_group(group)
 			if watch.is_empty():

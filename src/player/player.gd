@@ -643,6 +643,8 @@ func _uncover(reach: float) -> void:
 	for n in get_tree().get_nodes_in_group("enemy"):
 		if n is Serpent and (n as Serpent).global_position.distance_to(global_position) < reach:
 			(n as Serpent).reveal()
+		if n is Hollow and (n as Hollow).global_position.distance_to(global_position) < reach:
+			(n as Hollow).tear_shroud()
 
 ## True when a blow or shot is about to land.
 func in_peril() -> bool:
@@ -651,9 +653,7 @@ func in_peril() -> bool:
 		var d := e.global_position.distance_to(global_position)
 		if e.state == Enemy.E.WINDUP and e.timer < 0.32 and d < float(e.spec.range) + 1.5:
 			return true
-		if e is Jackal and (e as Jackal).mode in ["charge", "swipe_up"] and d < 5.0:
-			return true
-		if e is Serpent and (e as Serpent).mode in ["lunge", "sweep_up"] and d < 5.0:
+		if e.about_to_strike(d):
 			return true
 	for n in get_tree().get_nodes_in_group("foe_shot"):
 		var b := n as Projectile

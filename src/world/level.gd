@@ -193,6 +193,10 @@ func enemy(kind: String, pos: Vector3, group := "") -> Enemy:
 		e = Jackal.new()
 	elif kind == "serpent":
 		e = Serpent.new()
+	elif kind == "mantis":
+		e = Mantis.new()
+	elif kind == "hollow":
+		e = Hollow.new()
 	else:
 		e = Enemy.new()
 	e.kind = kind

@@ -6,6 +6,8 @@ extends Humanoid
 
 var extra: Array[Node3D] = []
 var life := 16.0
+## Seven, unless this is one of the false ones.
+var arms := 7
 var _t := 0.0
 
 func appear() -> MinHapi:
@@ -14,8 +16,12 @@ func appear() -> MinHapi:
 	for pair in [[0.5, 2.15, 0.35], [0.36, 0.75, 0.2]]:
 		for s in [-1.0, 1.0]:
 			_extra_arm(Vector3(s * 0.2, pair[0], 0.06), Vector3(0.1, 0, s * pair[1]), s * pair[2])
-	# The central arm rises behind the crown.
-	_extra_arm(Vector3(0, 0.48, 0.17), Vector3(-0.12, 0, PI), 0.0)
+	# The central arm rises behind the crown. False images miss it, or add more.
+	if arms == 7:
+		_extra_arm(Vector3(0, 0.48, 0.17), Vector3(-0.12, 0, PI), 0.0)
+	elif arms == 8:
+		for s in [-1.0, 1.0]:
+			_extra_arm(Vector3(s * 0.07, 0.48, 0.17), Vector3(-0.12, 0, PI + s * 0.22), 0.0)
 	_bake()
 	arm_l.rotation = Vector3(0.3, 0, -0.5)
 	arm_r.rotation = Vector3(0.3, 0, 0.5)
@@ -28,7 +34,7 @@ func _extra_arm(at: Vector3, rot: Vector3, bend: float) -> void:
 	arm.rotation = rot
 	arm.set_meta("rest", rot)
 	# The central arm reaches past the crown, so that all seven can be counted.
-	var reach := 2.15 if absf(rot.z) > 3.0 else 1.0
+	var reach := 2.15 if absf(absf(rot.z) - PI) < 0.3 else 1.0
 	_tube(arm, [[0.04, 0.04, 0.042], [-0.05, 0.062, 0.064], [-0.3, 0.046, 0.048]], 7, ARM_UP)
 	var fore := _joint(arm, Vector3(0, -0.29 * reach, 0))
 	fore.rotation.z = bend

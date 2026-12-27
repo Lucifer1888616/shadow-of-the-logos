@@ -25,6 +25,8 @@ const GEAR := {
 	"suit_pleiadian": ["halfmask", "hemp", "bracers", "pauldrons"], "suit_kemetic": ["halfmask", "hemp", "bracers", "collar", "sash"],
 	"suit_obsidian": ["halfmask", "hemp", "bracers", "pauldrons"],
 	"civ_coat": ["tails", "hair"], "civ_red": ["longhair"],
+	"mantid": ["mandibles", "bracers"], "image": ["mandibles", "pauldrons", "cloak"], "mantis": ["mandibles", "pauldrons", "cloak"],
+	"hollow": ["halfmask", "hemp", "bracers", "sash"],
 	"amphi": ["snout", "tail", "bracers"], "serpent": ["snout", "tail", "pauldrons"],
 	"burner": ["beanie", "pack", "bracers"], "broker": ["tails", "hair", "pistol", "pauldrons"],
 	"thug": ["beanie", "tails"], "gunner": ["hair", "tails", "pistol"], "brute": ["pauldrons", "bracers"],
@@ -98,7 +100,8 @@ func build(which: String, width := 1.0) -> Humanoid:
 func _construct(which: String, width: float) -> void:
 	outfit = which
 	bulk = width
-	mat = Mats.get_mat("body_" + which)
+	# An image of Mantis Prime wears its master's skin.
+	mat = Mats.get_mat("body_" + ("mantis" if which == "image" else which))
 	var gear: Array = GEAR.get(which, [])
 	var b := width
 	hips = _joint(self, Vector3(0, 0.95, 0))
@@ -301,6 +304,16 @@ func _dress(gear: Array) -> void:
 					_block(hips, [at + Vector3(-a, a, 0), at + Vector3(a, a, 0), next + Vector3(c, c, 0), next + Vector3(-c, c, 0),
 						at + Vector3(-a, -a, 0), at + Vector3(a, -a, 0), next + Vector3(c, -c, 0), next + Vector3(-c, -c, 0)], SKIN)
 					at = next
+			"mandibles":
+				# A wedge of a head, great eyes, feelers and jaws.
+				_taper(head, Vector4(0.16, 0.27, 0.07, -0.02), Vector4(0.05, 0.1, 0.06, -0.1), SKIN)
+				for s in [-1.0, 1.0]:
+					_taper(head, Vector4(0.035, 0.265, 0.02, -0.1), Vector4(0.02, 0.19, 0.02, -0.125), ACCENT, s * 0.125)
+					_taper(head, Vector4(0.005, 0.54, 0.005, -0.05), Vector4(0.012, 0.3, 0.012, -0.02), HAIR, s * 0.06)
+					_taper(head, Vector4(0.022, 0.11, 0.018, -0.13), Vector4(0.006, 0.03, 0.006, -0.16), HAIR, s * 0.035)
+			"cloak":
+				for s in [-1.0, 1.0]:
+					_taper(torso, Vector4(0.09 * b, 0.5, 0.012, 0.14), Vector4(0.17 * b, -0.55, 0.008, 0.25), DARK, s * 0.11 * b)
 			"skirt":
 				_tube(hips, [[0.09, 0.155, 0.115], [-0.1, 0.185, 0.15], [-0.45, 0.19, 0.15], [-0.84, 0.23, 0.18]], 9, PELVIS, b, Vector3.ZERO, false, false)
 				_taper(hips, Vector4(0.05, 0.08, 0.008, -0.125), Vector4(0.085, -0.7, 0.008, -0.185), ACCENT)

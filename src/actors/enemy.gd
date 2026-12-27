@@ -12,6 +12,10 @@ const KINDS := {
 	"broker": {"hp": 210.0, "speed": 3.8, "dmg": 13.0, "range": 14.0, "windup": 0.7, "cloth": "broker", "bulk": 1.35},
 	"amphi": {"hp": 55.0, "speed": 5.6, "dmg": 11.0, "range": 1.8, "windup": 0.45, "cloth": "amphi", "bulk": 1.05},
 	"serpent": {"hp": 380.0, "speed": 5.5, "dmg": 14.0, "range": 2.6, "windup": 0.6, "cloth": "serpent", "bulk": 1.35},
+	"mantid": {"hp": 46.0, "speed": 4.6, "dmg": 10.0, "range": 1.9, "windup": 0.5, "cloth": "mantid", "bulk": 0.92},
+	"image": {"hp": 24.0, "speed": 3.6, "dmg": 8.0, "range": 2.2, "windup": 0.8, "cloth": "image", "bulk": 1.2},
+	"mantis": {"hp": 420.0, "speed": 5.0, "dmg": 15.0, "range": 3.2, "windup": 0.6, "cloth": "mantis", "bulk": 1.2},
+	"hollow": {"hp": 400.0, "speed": 6.5, "dmg": 13.0, "range": 2.0, "windup": 0.5, "cloth": "hollow", "bulk": 1.04},
 	"drone": {"hp": 28.0, "speed": 5.0, "dmg": 8.0, "range": 12.0, "windup": 0.7},
 	"jackal": {"hp": 320.0, "speed": 5.0, "dmg": 16.0, "range": 2.4, "windup": 0.7, "cloth": "jackal", "bulk": 1.5},
 }
@@ -70,6 +74,9 @@ func _ready() -> void:
 		if kind == "broker":
 			model.scale = Vector3.ONE * 1.15
 			girth = 0.3
+		if kind in ["mantis", "image"]:
+			model.scale = Vector3.ONE * 1.4
+			girth = 0.45
 		if kind == "serpent":
 			model.scale = Vector3.ONE * 1.35
 			girth = 0.45
@@ -291,7 +298,11 @@ func _slide() -> void:
 
 ## Bosses cannot be taken down, thrown or suspended.
 func is_boss() -> bool:
-	return kind in ["jackal", "serpent"]
+	return kind in ["jackal", "serpent", "mantis", "hollow"]
+
+## Overridden by bosses so that a late dodge can be judged.
+func about_to_strike(_distance: float) -> bool:
+	return false
 
 ## Who this foe is attacking: its prey, unless Moshe gets close.
 func mark() -> Node3D:
@@ -372,6 +383,14 @@ func hit(dmg: float, knock: Vector3, heavy: bool) -> void:
 	if state == E.BOUND:
 		velocity += knock * 0.3
 		return
+	if kind == "mantid" and not heavy and randf() < 0.3 and level.player.ray(global_position, global_position - knock.normalized() * 3.0).is_empty():
+		var back: Vector3 = level.player.global_position - level.player.facing * 2.2
+		back.y = global_position.y
+		if not level.player.ray(back, back + Vector3.DOWN * 2.0).is_empty():
+			Fx.burst(level, global_position, Color(0.8, 0.4, 1.0), 10, 3.0)
+			global_position = back
+			Sfx.play("alien", 2.0)
+			return
 	velocity = knock + Vector3(0, 3.0 if heavy else 0.5, 0)
 	if heavy and not kind in ["drone", "brute", "broker"]:
 		# Heavy blows put ordinary fighters on their backs.
