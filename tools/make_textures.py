@@ -154,33 +154,27 @@ def rounded(im, x0, y0, w, h):
         for y in range(y0, y0 + h):
             px[x, y] = shade(px[x, y], k)
 
-def skull_mask(d, skin, eye, trim):
-    """A black balaclava with a painted skull; returns its cloth colour, which
-    also covers the neck, ears and nose."""
-    cloth, bone, black = (20, 22, 22), (228, 228, 208), (6, 6, 8)
-    d.rectangle([0, 128, 255, 207], fill=cloth)
-    for x in range(0, 256, 5):
-        d.line([x, 128, x, 207], fill=(27, 30, 30))
-    # Cranium and cheekbones.
-    d.ellipse([88, 140, 168, 188], fill=bone)
-    d.polygon([92, 172, 164, 172, 158, 190, 146, 193, 144, 205, 112, 205, 110, 193, 98, 190], fill=bone)
-    # Sockets, with his own eyes showing through the cut-outs.
-    for x0 in (99, 134):
-        d.ellipse([x0, 164, x0 + 23, 182], fill=black)
-        d.rectangle([x0 + 5, 171, x0 + 17, 176], fill=skin)
-        d.rectangle([x0 + 7, 171, x0 + 15, 176], fill=(236, 232, 224))
-        d.rectangle([x0 + 9, 171, x0 + 13, 176], fill=eye)
-        d.rectangle([x0 + 10, 172, x0 + 11, 174], fill=black)
-    d.polygon([128, 179, 120, 190, 126, 188, 128, 191, 130, 188, 136, 190], fill=black)
-    # Teeth.
-    d.rectangle([108, 193, 148, 203], fill=bone)
-    d.line([108, 198, 148, 198], fill=black, width=2)
-    for x in range(111, 148, 6):
-        d.line([x, 193, x, 203], fill=black)
-    d.line([108, 192, 148, 192], fill=black)
-    # A crack in the brow, and her leaf where it starts.
-    d.line([128, 140, 124, 150, 129, 156, 126, 162], fill=black)
-    leaf(d, 128, 152, 10, (70, 170, 56), trim)
+def skull_mask(d, trim):
+    """A half mask painted with a skull's nose and jaws. It starts below the
+    eyes: brow, eyes and shaved scalp stay bare. Returns its cloth colour."""
+    cloth, bone, black = (20, 22, 22), (232, 232, 214), (6, 6, 8)
+    # The cloth, with a narrow strap round the back of the head.
+    d.rectangle([0, 182, 255, 187], fill=cloth)
+    d.polygon([72, 182, 112, 180, 128, 177, 144, 180, 184, 182, 180, 207, 76, 207], fill=cloth)
+    # Cheekbones, upper jaw and chin.
+    d.polygon([92, 183, 108, 182, 114, 188, 102, 192, 94, 189], fill=bone)
+    d.polygon([164, 183, 148, 182, 142, 188, 154, 192, 162, 189], fill=bone)
+    d.polygon([112, 181, 128, 178, 144, 181, 150, 193, 147, 204, 138, 207, 118, 207, 109, 204, 106, 193], fill=bone)
+    # Nose cavity.
+    d.polygon([128, 180, 120, 189, 125, 191, 128, 188, 131, 191, 136, 189], fill=black)
+    # Two rows of teeth.
+    d.line([108, 197, 148, 197], fill=black, width=2)
+    d.line([112, 192, 144, 192], fill=black)
+    d.line([114, 203, 142, 203], fill=black)
+    for x in range(113, 146, 5):
+        d.line([x, 192, x, 203], fill=black)
+    d.line([104, 193, 108, 201], fill=bone, width=2); d.line([152, 193, 148, 201], fill=bone, width=2)
+    d.line([72, 182, 112, 180, 128, 177, 144, 180, 184, 182], fill=trim)
     return cloth
 
 def character(name, base, accent, trim, skin=(196, 146, 112), hair=(82, 52, 30), eye=(92, 58, 30),
@@ -285,13 +279,14 @@ def character(name, base, accent, trim, skin=(196, 146, 112), hair=(82, 52, 30),
     if shaved:
         # A close-cropped scalp: skin with stubble where hair would grow.
         d.rectangle([0, 128, 255, 160], fill=skin)
-        d.rectangle([0, 128, 80, 186], fill=skin); d.rectangle([176, 128, 255, 186], fill=skin)
+        d.rectangle([0, 128, 80, 191], fill=skin); d.rectangle([176, 128, 255, 191], fill=skin)
         for _ in range(1500):
             x, y = rng.randrange(256), rng.randrange(128, 186)
             if y < 158 or x < 80 or x > 176:
                 d.point((x, y), fill=shade(skin, 0.68))
     if skull:
-        skin_shown, skin = skin, skull_mask(d, skin, eye, trim)
+        # The nose pokes through the mask, so it takes the mask's colour.
+        hair = skull_mask(d, trim)
     for x, c in ((192, skin), (208, hair), (224, accent), (240, dark)):
         d.rectangle([x, 232, x + 15, 255], fill=c)
     rounded(im, 0, 0, 128, 128); rounded(im, 128, 0, 64, 128); rounded(im, 192, 0, 64, 128); rounded(im, 0, 208, 128, 48)
@@ -300,13 +295,14 @@ def character(name, base, accent, trim, skin=(196, 146, 112), hair=(82, 52, 30),
 def characters():
     green, gold = (88, 170, 54), (232, 188, 72)
     hero = dict(style="hero", emblem_on=True)
-    character("suit", (22, 48, 30), green, gold, glove=(58, 124, 44), skull=True, **hero)
-    character("unmasked", (22, 48, 30), green, gold, glove=(58, 124, 44), shaved=True, **hero)
-    character("suit_classic", (20, 22, 22), (74, 96, 42), (170, 146, 90), skull=True, **hero)
-    character("suit_emerald", (40, 132, 60), (168, 206, 62), (244, 208, 100), glove=(226, 188, 80), skull=True, **hero)
-    character("suit_pleiadian", (170, 186, 180), (60, 142, 110), (170, 244, 200), skull=True, **hero)
-    character("suit_kemetic", (222, 212, 180), (74, 140, 52), (230, 180, 52), glove=(170, 148, 90), skull=True, **hero)
-    character("suit_obsidian", (20, 14, 30), (92, 46, 110), (130, 190, 80), skull=True, **hero)
+    BLUE = (48, 132, 255)
+    character("suit", (22, 48, 30), green, gold, glove=(58, 124, 44), skull=True, shaved=True, eye=BLUE, **hero)
+    character("unmasked", (22, 48, 30), green, gold, glove=(58, 124, 44), shaved=True, eye=BLUE, **hero)
+    character("suit_classic", (20, 22, 22), (74, 96, 42), (170, 146, 90), skull=True, shaved=True, eye=BLUE, **hero)
+    character("suit_emerald", (40, 132, 60), (168, 206, 62), (244, 208, 100), glove=(226, 188, 80), skull=True, shaved=True, eye=BLUE, **hero)
+    character("suit_pleiadian", (170, 186, 180), (60, 142, 110), (170, 244, 200), skull=True, shaved=True, eye=BLUE, **hero)
+    character("suit_kemetic", (222, 212, 180), (74, 140, 52), (230, 180, 52), glove=(170, 148, 90), skull=True, shaved=True, eye=BLUE, **hero)
+    character("suit_obsidian", (20, 14, 30), (92, 46, 110), (130, 190, 80), skull=True, shaved=True, eye=BLUE, **hero)
     character("thug", (78, 54, 44), (160, 140, 110), (190, 160, 90), skin=(172, 126, 100), hair=(36, 30, 28), glove=(40, 30, 26), style="coat", beard=True)
     character("gunner", (46, 50, 66), (120, 30, 36), (170, 170, 180), skin=(182, 138, 104), hair=(22, 20, 20), mask=(100, 26, 26), style="coat")
     character("brute", (74, 76, 58), (112, 108, 92), (190, 164, 70), skin=(166, 118, 94), hair=(40, 34, 30), glove=(36, 32, 30), style="armor", beard=True)

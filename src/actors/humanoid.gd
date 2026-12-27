@@ -20,10 +20,10 @@ const DARK := Rect2(0.945, 0.91, 0.04, 0.08)
 
 ## What each outfit wears over the body.
 const GEAR := {
-	"suit": ["hemp", "bracers", "sash"], "unmasked": ["hemp", "bracers", "sash"],
-	"suit_classic": ["hemp", "hood", "bracers", "sash"], "suit_emerald": ["hemp", "bracers", "pauldrons", "sash"],
-	"suit_pleiadian": ["hemp", "helm", "bracers", "pauldrons"], "suit_kemetic": ["hemp", "nemes", "bracers", "collar", "sash"],
-	"suit_obsidian": ["hemp", "hood", "bracers", "pauldrons"],
+	"suit": ["halfmask", "hemp", "bracers", "sash"], "unmasked": ["hemp", "bracers", "sash"],
+	"suit_classic": ["halfmask", "hemp", "bracers", "sash"], "suit_emerald": ["halfmask", "hemp", "bracers", "pauldrons", "sash"],
+	"suit_pleiadian": ["halfmask", "hemp", "bracers", "pauldrons"], "suit_kemetic": ["halfmask", "hemp", "bracers", "collar", "sash"],
+	"suit_obsidian": ["halfmask", "hemp", "bracers", "pauldrons"],
 	"civ_coat": ["tails", "hair"], "civ_red": ["longhair"],
 	"thug": ["beanie", "tails"], "gunner": ["hair", "tails", "pistol"], "brute": ["pauldrons", "bracers"],
 	"jackal": ["jackal", "pauldrons", "bracers", "pack", "cannon"], "civ": ["cap"],
@@ -111,7 +111,8 @@ func _construct(which: String, width: float) -> void:
 		[0.085, 0.096, 0.108, -0.006], [0.045, 0.058, 0.07, -0.028]], 10, HEAD)
 	# Nose and ears give the head a profile.
 	_block(head, [Vector3(-0.012, 0.16, -0.112), Vector3(0.012, 0.16, -0.112), Vector3(0.012, 0.16, -0.1), Vector3(-0.012, 0.16, -0.1),
-		Vector3(-0.024, 0.11, -0.142), Vector3(0.024, 0.11, -0.142), Vector3(0.024, 0.105, -0.1), Vector3(-0.024, 0.105, -0.1)], SKIN)
+		Vector3(-0.024, 0.11, -0.142), Vector3(0.024, 0.11, -0.142), Vector3(0.024, 0.105, -0.1), Vector3(-0.024, 0.105, -0.1)],
+		HAIR if "halfmask" in gear else SKIN)
 	for s in [-1.0, 1.0]:
 		_taper(head, Vector4(0.012, 0.17, 0.022, 0.012), Vector4(0.008, 0.11, 0.014, 0.012), SKIN, s * 0.114)
 		_build_arm(s, gear)
@@ -245,17 +246,6 @@ func _dress(gear: Array) -> void:
 				_taper(head, Vector4(0.07, 0.3, 0.035, -0.075), Vector4(0.085, 0.235, 0.012, -0.112), HAIR, 0.015)
 			"longhair":
 				_tube(head, [[0.31, 0.04, 0.05], [0.28, 0.115, 0.125, 0.012], [0.18, 0.138, 0.11, 0.045], [-0.06, 0.135, 0.075, 0.085], [-0.3, 0.1, 0.045, 0.115]], 8, HAIR)
-			"hood":
-				_tube(head, [[0.34, 0.02, 0.03, 0.02], [0.31, 0.1, 0.115, 0.012], [0.23, 0.14, 0.145, 0.026], [0.1, 0.13, 0.11, 0.055], [0.01, 0.15, 0.09, 0.05]], 8, DARK, 1.0, Vector3.ZERO, true, false)
-				_taper(head, Vector4(0.09, 0.29, 0.03, -0.11), Vector4(0.12, 0.255, 0.02, -0.12), DARK)
-				_tube(torso, [[0.55, 0.11, 0.09], [0.47, 0.2, 0.13, 0.04], [0.33, 0.06, 0.05, 0.13]], 8, DARK, b)
-			"helm":
-				_tube(head, [[0.34, 0.015, 0.02], [0.3, 0.1, 0.11], [0.22, 0.126, 0.138, 0.004], [0.17, 0.128, 0.11, 0.035]], 8, ACCENT)
-				_taper(head, Vector4(0.008, 0.38, 0.02, 0.02), Vector4(0.012, 0.29, 0.11, 0.0), ACCENT)
-			"nemes":
-				_tube(head, [[0.33, 0.03, 0.04], [0.3, 0.11, 0.12], [0.22, 0.148, 0.13, 0.02], [0.08, 0.165, 0.08, 0.055]], 8, ACCENT, 1.0, Vector3.ZERO, true, false)
-				for s in [-1.0, 1.0]:
-					_taper(torso, Vector4(0.036, 0.64, 0.02, -0.055), Vector4(0.046, 0.42, 0.012, -0.135), ACCENT, s * 0.11)
 			"beanie":
 				_tube(head, [[0.325, 0.03, 0.04], [0.29, 0.102, 0.112], [0.23, 0.122, 0.132], [0.2, 0.124, 0.134]], 8, DARK, 1.0, Vector3.ZERO, true, false)
 			"cap":

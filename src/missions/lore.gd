@@ -25,7 +25,7 @@ const SCROLLS := [
 ]
 
 const BIOS := [
-	["Ganja Man (Moshe Reed)", "Prophet and Seer of Min-Hapi, and keeper of her temple gardens until the First Seed answered his touch. Shaves his head and masks it with a painted skull, to remember that he too is passing. Living hemp rope grows from his wrists. He reads his own visions carefully, having been wrong before."],
+	["Ganja Man (Moshe Reed)", "Prophet and Seer of Min-Hapi, and keeper of her temple gardens until the First Seed answered his touch. Blue-eyed, he shaves his head and wears a skull's jaw over his face, to remember that he too is passing. Living hemp rope grows from his wrists. He reads his own visions carefully, having been wrong before."],
 	["Goddess Min-Hapi", "Seven-armed, emerald-skinned, crowned with the golden Atef; her sign is the seven-leaved herb. A real presence who may speak and act, and whose nature no image exhausts. She is not the creator of all."],
 	["Sir Jacob", "Disciple of Min-Hapi. Keeps the sanctuary's doors and its informants. Says little and remembers everything."],
 	["Master Sean", "Scholar, engineer and master grower. Studies off-world machinery with a soldering iron, a 56k modem and great patience."],
