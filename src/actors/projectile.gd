@@ -7,6 +7,9 @@ var friendly := false
 var dmg := 9.0
 var life := 2.0
 var level: Level
+## A firebomb falls in an arc and leaves a fire where it lands.
+var bomb := false
+const DROP := 14.0
 
 func _ready() -> void:
 	add_to_group("shot" if friendly else "foe_shot")
@@ -23,9 +26,15 @@ func _physics_process(delta: float) -> void:
 	if not friendly:
 		delta *= level.foe_time()
 	life -= delta
+	if bomb:
+		velocity.y -= DROP * delta
 	var next := global_position + velocity * delta
 	var q := PhysicsRayQueryParameters3D.create(global_position, next, 1)
-	if life <= 0.0 or get_world_3d().direct_space_state.intersect_ray(q):
+	var wall := get_world_3d().direct_space_state.intersect_ray(q)
+	if bomb and wall:
+		_burst_into_flame(wall.position)
+		return
+	if life <= 0.0 or wall:
 		Fx.burst(level, global_position, Color(0.35, 0.7, 0.2) if friendly else Color(1, 0.5, 0.2), 4, 2.0)
 		queue_free()
 		return
@@ -38,11 +47,34 @@ func _physics_process(delta: float) -> void:
 				e.bind()
 				queue_free()
 				return
+		for n in get_tree().get_nodes_in_group("blaze"):
+			var f := n as Hazards.Fire
+			if Vector2(f.global_position.x - global_position.x, f.global_position.z - global_position.z).length() < f.radius + 0.4 and global_position.y - f.global_position.y < 3.0:
+				Hazards.douse_near(get_tree(), f.global_position, 1.8)
+				queue_free()
+				return
 		for n in get_tree().get_nodes_in_group("breakable"):
 			if (n as Node3D).global_position.distance_to(global_position) < 1.2:
 				(n as Breakable).hit(20.0)
 				queue_free()
 				return
-	elif level.player and level.player.global_position.distance_to(global_position) < 0.8:
+		return
+	if bomb:
+		for n in get_tree().get_nodes_in_group("sapling"):
+			if (n as Node3D).global_position.distance_to(global_position - Vector3(0, 1.0, 0)) < 1.2:
+				(n as Hazards.Sapling).hit(dmg)
+				_burst_into_flame((n as Node3D).global_position + Vector3(1.6, 0, 1.0))
+				return
+	if level.player and level.player.global_position.distance_to(global_position) < 0.8:
 		level.player.damage(dmg, global_position - velocity)
 		queue_free()
+
+func _burst_into_flame(at: Vector3) -> void:
+	var f := Hazards.Fire.new()
+	f.level = level
+	f.radius = 1.0
+	f.life = 5.0
+	f.position = at
+	level.add_child(f)
+	Sfx.play("boom", 1.8)
+	queue_free()

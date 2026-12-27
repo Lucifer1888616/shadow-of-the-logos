@@ -29,6 +29,10 @@ var outro := false
 var trial_points: Array = []
 var trial_i := 0
 var wave := 0
+var alarmed := false
+var people: Array = []
+var sapling: Hazards.Sapling
+var waves_left: Array = []
 const TRIAL_TARGET := 75.0
 
 func start(from_step := 0) -> void:
@@ -111,8 +115,14 @@ func objective_text() -> String:
 	var t: String = obj.text
 	if obj.type == "stat":
 		t += "  %d/%d" % [mini(obj.count, level.player.stats.get(obj.stat, 0) - stat_base), obj.count]
-	elif obj.type == "defeat" or obj.type == "break":
+	elif obj.type in ["defeat", "break", "stealth", "free"]:
 		t += "  (%d left)" % get_tree().get_nodes_in_group(group).size()
+	elif obj.type == "fire":
+		t += "  (%d left)" % get_tree().get_nodes_in_group("fire").size()
+	elif obj.type == "rescue_many":
+		t += "  %d/%d" % [people.filter(func(c): return c.done).size(), people.size()]
+	elif obj.type == "protect" and is_instance_valid(sapling):
+		t += "  -  wave %d/%d, plant %d%%" % [obj.waves.size() - waves_left.size(), obj.waves.size(), ceili(maxf(0.0, sapling.hp) / sapling.max_hp * 100.0)]
 	return t
 
 func _begin_step() -> void:
@@ -152,6 +162,7 @@ func _begin_step() -> void:
 				e.facing = (p.global_position - e.position).slide(Vector3.UP).normalized() * (-1.0 if step == 3 and index == 0 else 1.0)
 			for t in obj.get("targets", []):
 				var b := Breakable.new()
+				b.style = obj.get("style", "")
 				b.position = base + t[0]
 				b.size = t[1]
 				b.add_to_group(group)
@@ -180,10 +191,78 @@ func _begin_step() -> void:
 			e.set_physics_process(false)
 			courier = e
 			timer = courier.position.distance_to(resolve(obj.to) + Vector3(0, 6, 0)) / obj.speed + 8.0
+		"stealth":
+			alarmed = false
+			for s in obj.lookouts:
+				var beat: Array = s[1]
+				var e := level.enemy(s[0], beat[0] + Vector3(0, 0.9, 0), group)
+				e.keep_watch([beat[1] + Vector3(0, 0.9, 0), beat[0] + Vector3(0, 0.9, 0)])
+		"free":
+			for at in obj.cages:
+				var captive := Hazards.Captive.new()
+				captive.position = at
+				level.add_child(captive)
+				var cage := Breakable.new()
+				cage.style = "cage"
+				cage.color = Color(1.0, 0.8, 0.2)
+				cage.size = Vector3(2.4, 2.6, 2.4)
+				cage.position = at + Vector3(0, 1.3, 0)
+				cage.add_to_group(group)
+				level.add_child(cage)
+				_solid(cage)
+				cage.broke.connect(captive.release)
+		"fire":
+			for at in obj.fires:
+				var f := Hazards.Fire.new()
+				f.level = level
+				f.position = at
+				level.add_child(f)
+		"rescue_many":
+			people.clear()
+			for at in obj.people:
+				var c := Civilian.new()
+				c.level = level
+				c.time_left = obj.time
+				c.position = at
+				level.add_child(c)
+				level.deco(Vector3(1.6, 0.25, 1.2), at + Vector3(0, -0.15, 0), Mats.get_mat("crate"))
+				c.lost.connect(func(): _fail("An elder fell"))
+				c.saved.connect(func(): p.toast("Safe!"))
+				people.append(c)
+		"protect":
+			sapling = Hazards.Sapling.new()
+			sapling.level = level
+			sapling.position = resolve(obj.at)
+			sapling.died.connect(func(): _fail("The Mother Plant burned"))
+			level.add_child(sapling)
+			waves_left = obj.waves.duplicate()
+			_set_target(resolve(obj.at) + Vector3(0, 3.0, 0))
+			_attack_wave()
 		"boss":
 			boss = level.enemy("jackal", resolve(obj.at) + Vector3(0, 0.9, -6), group) as Jackal
 			boss.phase_changed.connect(_boss_phase)
 			Sfx.music("music_boss")
+
+## Sends the next band of burners at the Mother Plant.
+func _attack_wave() -> void:
+	for s in waves_left.pop_front():
+		var e := level.enemy(s[0], s[1] + Vector3(0, 0.9, 0), group)
+		e.prey = sapling
+		e.call_deferred("alert")
+
+## A lookout has shouted: the rest of the shift turns out.
+func _raise_alarm() -> void:
+	alarmed = true
+	Sfx.play("danger")
+	Sfx.play("machine", 1.3)
+	level.player.toast("ALARM!")
+	level.player.note("alarm")
+	say([["Lookout", "IT'S THE LEAF GUY!"]])
+	for n in get_tree().get_nodes_in_group(group):
+		(n as Enemy).alert()
+	for at in [Vector3(-24, 0.1, -20), Vector3(24, 0.1, -24), Vector3(0, 0.1, -24)]:
+		var e := level.enemy("thug", at + Vector3(0, 0.9, 0), group)
+		e.call_deferred("alert")
 
 ## Min-Hapi appears over the chasm while the green rope first grows.
 func _vision() -> void:
@@ -240,7 +319,7 @@ func _fail(reason: String) -> void:
 ## S, A, B or C from speed, injuries and the longest chain.
 func rank() -> String:
 	var p := level.player
-	var par: float = [200.0, 210.0, 240.0][index]
+	var par: float = [200.0, 210.0, 240.0, 300.0, 300.0][index]
 	var score := 0.0
 	score += clampf(2.0 - elapsed / par, 0.0, 1.0) * 40.0
 	score += clampf(1.0 - p.hurt_total / 150.0, 0.0, 1.0) * 40.0
@@ -355,6 +434,47 @@ func _process(delta: float) -> void:
 			_set_target(e.global_position)
 			if timer <= 0.0:
 				_fail("The courier escaped")
+		"stealth":
+			var watch := get_tree().get_nodes_in_group(group)
+			if watch.is_empty():
+				if not alarmed:
+					p.gain(50.0)
+					p.toast("Nobody heard a thing")
+				_advance()
+			elif not alarmed and watch.any(func(e): return (e as Enemy).aware):
+				_raise_alarm()
+			elif watch.size() == 1:
+				_set_target((watch[0] as Node3D).global_position)
+		"free":
+			var cages := get_tree().get_nodes_in_group(group)
+			if cages.is_empty():
+				_advance()
+			else:
+				_set_target((cages[0] as Node3D).global_position)
+		"fire":
+			var fires := get_tree().get_nodes_in_group("fire")
+			if fires.is_empty():
+				_advance()
+			else:
+				var near: Node3D = fires[0]
+				for f in fires:
+					if (f as Node3D).global_position.distance_to(p.global_position) < near.global_position.distance_to(p.global_position):
+						near = f
+				_set_target(near.global_position + Vector3(0, 0.5, 0))
+		"rescue_many":
+			var waiting := people.filter(func(c): return not c.done)
+			if waiting.is_empty():
+				_advance()
+			else:
+				timer = maxf(0.0, (waiting[0] as Civilian).time_left)
+				_set_target((waiting[0] as Node3D).global_position)
+		"protect":
+			if get_tree().get_nodes_in_group(group).is_empty():
+				if waves_left.is_empty():
+					_advance()
+				else:
+					p.toast("Here come more")
+					_attack_wave()
 		"boss":
 			if not is_instance_valid(boss) or boss.is_dead():
 				Sfx.music(level.music)

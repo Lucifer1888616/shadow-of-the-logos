@@ -7,6 +7,8 @@ const BLOCK := 22.0
 const N := 3  # blocks from the centre to each edge
 
 var quarter := false
+## The quarter on the night the gardens burn.
+var burning := false
 
 func build() -> void:
 	rng.seed = 2002 if not quarter else 7007
@@ -14,6 +16,12 @@ func build() -> void:
 		fog = [Color(0.34, 0.22, 0.24), 30.0, 110.0]
 		ambient = Vector3(0.62, 0.52, 0.52)
 		music = "music_sanctuary"
+	if burning:
+		fog = [Color(0.36, 0.14, 0.09), 26.0, 95.0]
+		ambient = Vector3(0.66, 0.44, 0.38)
+		music = "music_boss"
+		for p in [Vector3(-20, 3, 30), Vector3(20, 3, 8), Vector3(-12, 3, -18), Vector3(18, 3, 40)]:
+			lights.append([p, Color(1.0, 0.42, 0.08), 18.0])
 	var edge := N * PITCH
 	block(Vector3(0, -1, 0), Vector3(edge * 2 + 24, 2, edge * 2 + 24), "asphalt", 6.0, Color.WHITE, false)
 	for i in range(-N, N):
@@ -67,6 +75,17 @@ func _gardens() -> void:
 
 ## People and traffic are added after the static city is baked.
 func _living(edge: float) -> void:
+	if burning:
+		# Rooftop blazes out of reach, for the skyline.
+		for k in range(1, roofs.size(), 4):
+			var f := Hazards.Fire.new()
+			f.level = self
+			f.life = 100000.0
+			f.radius = 2.2
+			f.position = roofs[k] + Vector3(4, 0, -4)
+			f.scale = Vector3.ONE * 2.2
+			add_child(f)
+		return
 	if quarter:
 		# Families at the market.
 		for k in 9:

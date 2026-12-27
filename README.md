@@ -5,7 +5,7 @@ A third-person superhero action-platformer in the manner of a PlayStation game o
 hero of the goddess Min-Hapi - swings, climbs and fights with living cannabis
 rope, and guards her sacred herb. Godot 4.7, Compatibility renderer, GDScript only.
 
-**Status: vertical slice (0.1.0).** Missions 1-3 of 20, one boss of six. Tested by
+**Status: Act I complete (0.2.0).** Missions 1-5 of 20, one of the six major bosses. Tested by
 scripts and screenshots; **no person has played it through yet.** See
 [docs/STATUS.md](docs/STATUS.md).
 

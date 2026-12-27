@@ -627,6 +627,7 @@ func seven_leaves() -> bool:
 			e.bind()
 	for n in get_tree().get_nodes_in_group("foe_shot"):
 		n.queue_free()
+	Hazards.douse_near(get_tree(), centre + Vector3(0, -HALF, 0), 11.0)
 	rig.shake = 1.0
 	Sfx.play("boom", 1.3)
 	Sfx.play("alien", 0.8)
@@ -1053,6 +1054,7 @@ func strike(reach: float, min_dot: float, dmg: float, knock: float, heavy: bool)
 
 func slam_land() -> void:
 	strike(3.8, -1.0, 22.0, 8.0, true)
+	Hazards.douse_near(get_tree(), global_position + Vector3(0, -HALF, 0), 4.0)
 	Sfx.play("boom", 1.4)
 	rig.shake = 1.0
 	Fx.burst(level, global_position + Vector3(0, -HALF, 0), Color(0.55, 0.5, 0.45), 18, 6.0, 0.2, 0.45)

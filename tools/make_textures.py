@@ -310,6 +310,8 @@ def characters():
     character("civ", (60, 96, 140), (220, 210, 190), (60, 50, 40), skin=(152, 104, 76), hair=(30, 20, 14), glove=(152, 104, 76), boot=(70, 50, 36), style="plain")
     character("civ_coat", (150, 122, 82), (210, 200, 180), (70, 50, 36), skin=(204, 158, 124), hair=(150, 108, 52), glove=(204, 158, 124), boot=(60, 40, 30), style="coat")
     character("civ_red", (150, 44, 46), (232, 226, 214), (50, 40, 50), skin=(112, 76, 56), hair=(18, 14, 14), eye=(50, 30, 20), glove=(112, 76, 56), boot=(34, 30, 34), style="plain")
+    character("burner", (120, 58, 30), (60, 56, 52), (240, 160, 40), skin=(170, 120, 94), hair=(30, 24, 20), mask=(48, 48, 46), glove=(40, 36, 32), style="armor")
+    character("broker", (34, 32, 40), (150, 40, 52), (232, 196, 90), skin=(198, 150, 120), hair=(190, 190, 196), glove=(30, 26, 30), style="coat", beard=True)
     character("minhapi", (232, 228, 214), (232, 188, 72), (48, 170, 170), skin=(24, 122, 80), hair=(10, 10, 14), eye=(255, 210, 60), glove=(24, 122, 80), boot=(226, 180, 60), style="plain")
 
 def minhapi_fix():

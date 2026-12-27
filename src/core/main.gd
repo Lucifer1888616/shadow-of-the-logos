@@ -100,9 +100,12 @@ func _make_level(kind: String) -> Level:
 	var l: Level
 	if kind == "undercroft":
 		l = Undercroft.new()
+	elif kind == "harbor":
+		l = Harbor.new()
 	else:
 		l = City.new()
-		(l as City).quarter = kind == "quarter"
+		(l as City).quarter = kind.begins_with("quarter")
+		(l as City).burning = kind == "quarter_fire"
 	return l
 
 ## Builds the level, player, camera and mission.
@@ -168,8 +171,10 @@ func play(mode: String, index := 0, step := 0) -> void:
 	_mouse(true)
 
 func _finished(success: bool) -> void:
+	var ended := runner
 	await get_tree().create_timer(1.2).timeout
-	if level == null:
+	# Nothing to report if that run has been left or restarted meanwhile.
+	if level == null or runner != ended or not is_instance_valid(ended):
 		return
 	_mouse(false)
 	get_tree().paused = true

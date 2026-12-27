@@ -6,11 +6,31 @@ signal broke
 var hp := 40.0
 var size := Vector3(0.8, 2.0, 0.8)
 var color := Color(0.75, 0.2, 0.85)
+## "" (mast or gate), "cage" or "vat".
+var style := ""
 var _mesh: MeshInstance3D
 
 func _ready() -> void:
 	add_to_group("breakable")
 	var metal := Mats.get_mat("metal")
+	if style == "cage":
+		var h := size * 0.5
+		for i in 4:
+			for side in [-1.0, 1.0]:
+				var k := -1.0 + i * 0.667
+				MeshKit.inst(MeshKit.box(Vector3(0.09, size.y, 0.09)), metal, Vector3(k * h.x, 0, side * h.z), self)
+				MeshKit.inst(MeshKit.box(Vector3(0.09, size.y, 0.09)), metal, Vector3(side * h.x, 0, k * h.z), self)
+		MeshKit.inst(MeshKit.box(Vector3(size.x, 0.14, size.z), 2.0), metal, Vector3(0, h.y, 0), self)
+		_mesh = MeshKit.inst(MeshKit.box(Vector3.ONE * 0.28), Mats.color(color, 0.8), Vector3(0, h.y + 0.3, 0), self)
+		return
+	if style == "vat":
+		var r := size.x * 0.5
+		var h := size.y * 0.5
+		MeshKit.inst(MeshKit.loft([[h, r * 0.8, r * 0.8], [h * 0.6, r, r], [-h, r, r]], 10), metal, Vector3.ZERO, self)
+		for y in [-0.5, 0.2]:
+			MeshKit.inst(MeshKit.loft([[h * y + 0.12, r * 1.06, r * 1.06], [h * y - 0.12, r * 1.06, r * 1.06]], 10), Mats.color(Color(0.2, 0.12, 0.26)), Vector3.ZERO, self)
+		_mesh = MeshKit.inst(MeshKit.loft([[h + 0.08, r * 0.6, r * 0.6], [h - 0.1, r * 0.75, r * 0.75]], 6), Mats.color(Color(0.12, 0.02, 0.18), 0.9), Vector3.ZERO, self)
+		return
 	if size.x > 2.0:
 		# A barred gate with a glowing seal.
 		for i in 7:

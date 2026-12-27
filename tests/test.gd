@@ -51,7 +51,7 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
-	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_missions, test_boss, test_challenges, test_saves]:
+	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_act_one, test_missions, test_boss, test_challenges, test_saves]:
 		print("== ", t.get_method())
 		await t.call()
 	print("\n%d checks, %d failures" % [checks, fails])
@@ -472,6 +472,70 @@ func test_moves() -> void:
 	await frames(3)
 	ok(get_tree().get_nodes_in_group("pickup").size() == before + 1, "every third foe leaves a bud")
 
+func test_act_one() -> void:
+	# Stealth: lookouts walk, and a shout brings help.
+	await start("mission", 3, 1)
+	var watch := get_tree().get_nodes_in_group(R().group)
+	var at: Vector3 = watch[0].global_position
+	P().teleport(Vector3(0, 0.1, 58))
+	await frames(120)
+	ok(watch.size() == 4 and watch[0].global_position.distance_to(at) > 2.0 and not R().alarmed, "four lookouts walk their beats unaware")
+	var e: Enemy = watch[0]
+	e.set_physics_process(false)
+	e.facing = Vector3(1, 0, 0)
+	P().teleport(e.global_position + Vector3(-1.6, -0.8, 0), -PI * 0.5)
+	await frames(15)
+	await tap("interact")
+	await frames(10)
+	ok(e.is_dead() and not R().alarmed, "a takedown from behind stays quiet")
+	e = get_tree().get_nodes_in_group(R().group)[0]
+	e.facing = Vector3(0, 0, 1)
+	e.set_physics_process(false)
+	P().teleport(e.global_position + Vector3(0, -0.8, 6))
+	e.set_physics_process(true)
+	P().invuln = 99.0
+	await frames(30)
+	ok(R().alarmed and get_tree().get_nodes_in_group(R().group).size() >= 6, "being seen raises the alarm")
+	# The wet side of the harbor.
+	await start("mission", 3, 1)
+	P().teleport(Vector3(Harbor.WATER_X + 3, 1.0, 40))
+	await frames(90)
+	ok(P().state != Player.S.DEAD and P().global_position.x < Harbor.WATER_X, "falling in the water puts Moshe back on the quay")
+	# Fire.
+	await start("mission", 4, 1)
+	var fires := get_tree().get_nodes_in_group("fire")
+	ok(fires.size() == 6, "six fires burn")
+	P().teleport(fires[0].global_position + Vector3(0, 0.1, 0))
+	var full := P().hp
+	await frames(10)
+	ok(P().hp < full, "fire burns")
+	P().teleport(fires[1].global_position + Vector3(0, 0.1, 5))
+	P().rig.yaw = 0.0
+	await frames(5)
+	P().shoot()
+	await frames(30)
+	ok(get_tree().get_nodes_in_group("fire").size() <= 5, "a rope shot smothers a fire")
+	P().teleport(fires[2].global_position + Vector3(0, 0.1, 2.0))
+	await tap("barrier")
+	await frames(5)
+	ok(not is_instance_valid(fires[2]) or not fires[2].is_in_group("fire"), "so does the barrier")
+	# Elders are in the open, with a drop below them.
+	await start("mission", 4, 2)
+	await frames(5)
+	var clear := true
+	for c in R().people:
+		clear = clear and not P().ray(c.global_position + Vector3(0, 0.5, 0), c.global_position + Vector3(0, -20, 0)).is_empty()
+		clear = clear and P().ray(c.global_position + Vector3(0, 0.6, 0), c.global_position + Vector3(0, 0.6, 3)).is_empty()
+	ok(clear and R().people.size() == 3, "three elders hang in reach")
+	# The Mother Plant can be lost.
+	await start("mission", 4, 3)
+	P().teleport(Vector3(0, 0.1, 60))
+	for i in 2400:
+		await get_tree().physics_frame
+		if R().over:
+			break
+	ok(R().over and R().fail_reason == "The Mother Plant burned", "left alone, burners destroy the plant (%s)" % R().fail_reason)
+
 func test_missions() -> void:
 	Game.new_progress()
 	for m in Missions.BUILT:
@@ -503,6 +567,19 @@ func test_missions() -> void:
 				R().courier.die()
 			elif o.type == "boss":
 				R().boss.die()
+			elif o.type in ["stealth", "protect"]:
+				clear_enemies()
+			elif o.type == "free":
+				for b in get_tree().get_nodes_in_group(R().group):
+					b.hit(999)
+			elif o.type == "fire":
+				for f in get_tree().get_nodes_in_group("fire"):
+					f.douse()
+			elif o.type == "rescue_many":
+				for c in R().people:
+					if not c.done:
+						P().teleport(c.global_position + Vector3(0, 0.2, 0))
+						break
 			await frames(3)
 		ok(R().over and R().outro, "mission %d completes (%s)" % [m + 1, Missions.TITLES[m]])
 		for i in 200:

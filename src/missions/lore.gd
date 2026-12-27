@@ -42,6 +42,8 @@ const DOSSIERS := [
 	["Obsidian Syndicate", "Raids gardens and sells the harvest to whoever pays. Lately that is the Covenant."],
 	["Saturnian drones", "Hovering watchers and seed couriers. Fragile. Tie them up or reel them in."],
 	["Syndicate enforcers", "Heavy coats, heavier fists. Light blows will not move a brute until he is tied."],
+	["Burners", "Syndicate hands paid to torch gardens, most of them dosed with resin first. Their bombs leave fire behind."],
+	["The Broker", "Runs the Obsidian Syndicate's harbor trade. Likes money, not the product."],
 	["Iron Jackal", "A mercenary in salvaged plating. His charge does not turn well."],
 	["Amphibinoids", "Martian peoples of the Kharzathi Empire. Infiltrators are reported below the subway."],
 	["Mantid Architects", "Builders of artificial worlds. Not all agree that builders own what they build."],

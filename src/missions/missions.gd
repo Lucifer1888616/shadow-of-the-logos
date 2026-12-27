@@ -11,13 +11,15 @@ const TITLES := [
 	"The Saturnian Broadcast", "City Under Siege", "Descent into the Hidden Citadel",
 	"The Avatar of the Black Cube", "Beyond the False Absolute",
 ]
-const BUILT := 3
+const BUILT := 5
 
 static func get_mission(i: int) -> Dictionary:
 	match i:
 		0: return _one()
 		1: return _two()
-		_: return _three()
+		2: return _three()
+		3: return _four()
+		_: return _five()
 
 static func _one() -> Dictionary:
 	return {"level": "undercroft", "filament": false, "objectives": [
@@ -101,5 +103,68 @@ static func _three() -> Dictionary:
 		["Min-Hapi", "You stopped your hand. That is also a leaf of mine."],
 		["Min-Hapi", "Remember: the herb is not a throne either. It may open your eyes. The looking is yours."],
 		["Dr. Voss", "(on a dead television) Thank you, Mr. Reed. One cutting from that rope is all I needed."],
-		["", "End of the current build. Missions 4 to 20 are not yet made."],
+		["Sir Jacob", "Ward traced his money. A warehouse in Iron Harbor, and growers missing since Tuesday."],
+	]}
+
+static func _four() -> Dictionary:
+	return {"level": "harbor", "filament": true, "objectives": [
+		{"text": "Get to the harbor gate", "type": "reach", "at": "gate", "radius": 8.0, "say": [
+			["Commissioner Ward", "I can't get a warrant before morning. You didn't hear the address from me."],
+			["Moshe", "What address?"],
+			["Commissioner Ward", "Good man."]]},
+		{"text": "Silence the four lookouts (get behind them, then Takedown)", "type": "stealth", "cp": "gate",
+			"lookouts": [
+				["thug", [Vector3(-12, 0.1, 25), Vector3(12, 0.1, 25)]],
+				["thug", [Vector3(-11, 0.1, 9), Vector3(-11, 0.1, -5)]],
+				["gunner", [Vector3(8, 0.1, 8), Vector3(21, 0.1, 8)]],
+				["thug", [Vector3(16, 0.1, -20), Vector3(-2, 0.1, -20)]]], "say": [
+				["Master Sean", "Four on watch. The yellow on the ground is what they can see. Containers block it."],
+				["Master Sean", "Come from behind, or from above. If one shouts, they all come."]]},
+		{"text": "Break the cages and free the growers", "type": "free", "cp": "dock",
+			"cages": [Vector3(-12, 0, -44), Vector3(0, 0, -50), Vector3(12, 0, -44)], "say": [
+				["Grower", "Ganja Man? They've had us pruning for that doctor three days. No breaks."],
+				["Moshe", "Stand back from the bars."]]},
+		{"text": "Destroy the Black Resin vats", "type": "break", "cp": "warehouse", "style": "vat",
+			"targets": [[Vector3(-9, 1.6, -52), Vector3(2.4, 3.2, 2.4)], [Vector3(9, 1.6, -52), Vector3(2.4, 3.2, 2.4)], [Vector3(0, 1.6, -36), Vector3(2.4, 3.2, 2.4)]],
+			"spawns": [["gunner", Vector3(-14, 0.1, -31)], ["gunner", Vector3(14, 0.1, -31)], ["thug", Vector3(0, 0.1, -30)]], "say": [
+				["Master Sean", "Those vats are the resin. One sip of that and you'd agree with anyone."]]},
+		{"text": "Defeat the Broker", "type": "defeat", "at": "dock", "cp": "warehouse",
+			"spawns": [["broker", Vector3(0, 0.1, 10)], ["thug", Vector3(-6, 0.1, 8)], ["brute", Vector3(6, 0.1, 8)]], "say": [
+				["The Broker", "Do you know what you've poured on my floor? Six figures, gardener."],
+				["The Broker", "I don't even like the stuff. I like money."],
+				["Moshe", "Then you'll hate tonight."]]},
+	], "outro": [
+		["The Broker", "Keep your warehouse. The Doctor has what he needs, and he's cleaning up."],
+		["Moshe", "Cleaning up what?"],
+		["The Broker", "Every garden that isn't his. Starting with her temple. Check your watch."],
+		["Sir Jacob", "Moshe. Come home. There's smoke."],
+	]}
+
+static func _five() -> Dictionary:
+	return {"level": "quarter_fire", "filament": true, "objectives": [
+		{"text": "Reach the temple courtyard", "type": "reach", "at": Vector3(0, 0, 14), "radius": 9.0, "say": [
+			["", "The Emerald Quarter. 3:40 a.m."],
+			["Sir Jacob", "Firebombs. They came over the roofs. We got most people out."],
+			["Moshe", "Most."]]},
+		{"text": "Put out the fires (rope Shot, Barrier or ground slam)", "type": "fire", "cp": Vector3(0, 0.1, 20),
+			"fires": [Vector3(-9, 0, 9), Vector3(10, 0, 6), Vector3(-6, 0, -7), Vector3(7, 0, -11), Vector3(-20, 0, -4), Vector3(20, 0, -8)], "say": [
+				["Master Sean", "Rope smothers it. So does your barrier. Don't stand in it, and don't breathe deep, you've got work to do."]]},
+		{"text": "Rescue the three elders before they fall", "type": "rescue_many", "time": 55.0, "cp": Vector3(0, 0.1, 4),
+			"people": [Vector3(17.2, 6.0, 7.1), Vector3(-17.2, 6.0, 7.1), Vector3(9, 10.0, -19.0)], "say": [
+				["Sir Jacob", "Three elders climbed to get above the smoke. Their grip won't last."]]},
+		{"text": "Protect the Mother Plant", "type": "protect", "at": Vector3(0, 0, 0), "cp": Vector3(0, 0.1, 7),
+			"waves": [
+				[["burner", Vector3(-12, 0.1, 12)], ["thug", Vector3(12, 0.1, 12)], ["thug", Vector3(0, 0.1, 18)]],
+				[["burner", Vector3(14, 0.1, -4)], ["burner", Vector3(-14, 0.1, -4)], ["drone", Vector3(0, 3, 16)]],
+				[["brute", Vector3(0, 0.1, 17)], ["burner", Vector3(12, 0.1, -12)], ["thug", Vector3(-12, 0.1, -12)], ["gunner", Vector3(0, 0.1, -15)]]], "say": [
+				["Min-Hapi", "The mother plant. Every seed you have tended came through her."],
+				["Moshe", "Goddess, can't you stop them?"],
+				["Min-Hapi", "I can stand with you. I will not rule them. Stand."]]},
+	], "outro": [
+		["Burner", "The Doctor said it was only weeds."],
+		["Moshe", "Did you look, or did you take the resin first?"],
+		["Burner", "...I can't remember."],
+		["Min-Hapi", "Do not hate him. Someone took his asking. Give it back if you can."],
+		["Commander Vael Orion", "Voss flew his cutting to Meridian Tower. He means to broadcast the resin through the air."],
+		["", "End of Act I. Missions 6 to 20 are not yet made."],
 	]}

@@ -25,6 +25,7 @@ const GEAR := {
 	"suit_pleiadian": ["halfmask", "hemp", "bracers", "pauldrons"], "suit_kemetic": ["halfmask", "hemp", "bracers", "collar", "sash"],
 	"suit_obsidian": ["halfmask", "hemp", "bracers", "pauldrons"],
 	"civ_coat": ["tails", "hair"], "civ_red": ["longhair"],
+	"burner": ["beanie", "pack", "bracers"], "broker": ["tails", "hair", "pistol", "pauldrons"],
 	"thug": ["beanie", "tails"], "gunner": ["hair", "tails", "pistol"], "brute": ["pauldrons", "bracers"],
 	"jackal": ["jackal", "pauldrons", "bracers", "pack", "cannon"], "civ": ["cap"],
 	"minhapi": ["garland", "longhair", "collar", "skirt", "atef", "bracers"],
