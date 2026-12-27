@@ -6,7 +6,10 @@
   wall jump, ceiling crawl; swinging in both modes; zipping onto walls.
 - Punch combo, binding shot, yank, brute armour, takedown, barrier, enemy
   attacks, death and checkpoint retry.
-- Missions 1-5 reach their ending and every checkpoint loads safely.
+- Missions 1-10 reach their ending and every checkpoint loads safely.
+- Trains hit and can be halted; the escort waits, walks and can be lost;
+  Amphibinoids leap; the Pale Serpent's three phases.
+- The button-only bot climbs all three tiers of Meridian Tower.
 - Lookouts patrol, a silent takedown raises no alarm, being seen does; the
   harbor water returns Moshe to the quay; fire hurts and is smothered by shot
   and barrier; burners can destroy the Mother Plant.
@@ -42,12 +45,13 @@ and check each store's and country's rules on drug content before release.
 
 ## Missing from the brief
 
-- Missions 6-20 and five of the six bosses. The Broker (mission 4) is a lesser
+- Missions 11-20 and four of the six bosses. The Broker (mission 4) is a lesser
   boss with no phases.
-- Missions 4 and 5 have not been walked by the button-only bot, and their
-  difficulty (including whether the Mother Plant can be saved comfortably) is
-  untuned.
-- Districts: Meridian Heights, Subterranean Asterion; Ashfield and
+- Missions 4-9 have not been walked by the button-only bot, and no mission's
+  difficulty is tuned (the Mother Plant, the escort and the Serpent most of all).
+- The escorted scientist walks a straight line and ignores traffic.
+- Districts: Meridian Heights is only its tower; Subterranean Asterion only the
+  subway and one laboratory; Ashfield and
   Old Dominion are only corners of the downtown map; no building interiors
   except the vaults.
 - Amphibinoid, Mantid and machine enemy types beyond the drone.

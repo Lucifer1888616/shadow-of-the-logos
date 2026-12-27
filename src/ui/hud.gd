@@ -96,7 +96,7 @@ func _draw() -> void:
 	if runner.mode == "trial":
 		_text(Vector2(0, 44), "%0.1f" % runner.clock, 20, Menu.GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
 	if is_instance_valid(runner.boss) and not runner.boss.is_dead():
-		_text(Vector2(0, 30), "IRON JACKAL", 11, Menu.GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
+		_text(Vector2(0, 30), runner.boss.get("title"), 11, Menu.GOLD, HORIZONTAL_ALIGNMENT_CENTER, w)
 		_bar(Vector2(w * 0.5 - 90, 36), 180, runner.boss.hp / runner.boss.max_hp, Color(0.9, 0.45, 0.1))
 	# Markers, lock-on and danger, projected from the world.
 	var cam := player.rig.cam
@@ -142,7 +142,7 @@ func _draw() -> void:
 				draw_line(sp + d * 10, sp + d * (18 + (i % 2) * 5), Menu.EMERALD, 2.0)
 	for n in get_tree().get_nodes_in_group("enemy"):
 		var e := n as Enemy
-		if e.kind == "jackal" or e.hp >= e.max_hp or cam.is_position_behind(e.global_position):
+		if e.is_boss() or e.hp >= e.max_hp or cam.is_position_behind(e.global_position):
 			continue
 		var sp := cam.unproject_position(e.global_position + Vector3(0, 1.3, 0)) / s
 		draw_rect(Rect2(sp.x - 14, sp.y, 28, 3), Color.BLACK)

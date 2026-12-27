@@ -10,6 +10,8 @@ const KINDS := {
 	"brute": {"hp": 90.0, "speed": 3.2, "dmg": 18.0, "range": 2.1, "windup": 0.85, "cloth": "brute", "bulk": 1.45},
 	"burner": {"hp": 45.0, "speed": 3.4, "dmg": 9.0, "range": 13.0, "windup": 0.9, "cloth": "burner", "bulk": 1.1},
 	"broker": {"hp": 210.0, "speed": 3.8, "dmg": 13.0, "range": 14.0, "windup": 0.7, "cloth": "broker", "bulk": 1.35},
+	"amphi": {"hp": 55.0, "speed": 5.6, "dmg": 11.0, "range": 1.8, "windup": 0.45, "cloth": "amphi", "bulk": 1.05},
+	"serpent": {"hp": 380.0, "speed": 5.5, "dmg": 14.0, "range": 2.6, "windup": 0.6, "cloth": "serpent", "bulk": 1.35},
 	"drone": {"hp": 28.0, "speed": 5.0, "dmg": 8.0, "range": 12.0, "windup": 0.7},
 	"jackal": {"hp": 320.0, "speed": 5.0, "dmg": 16.0, "range": 2.4, "windup": 0.7, "cloth": "jackal", "bulk": 1.5},
 }
@@ -68,6 +70,9 @@ func _ready() -> void:
 		if kind == "broker":
 			model.scale = Vector3.ONE * 1.15
 			girth = 0.3
+		if kind == "serpent":
+			model.scale = Vector3.ONE * 1.35
+			girth = 0.45
 		if kind == "jackal":
 			model.scale = Vector3.ONE * 1.3
 			girth = 0.5
@@ -153,7 +158,14 @@ func _physics_process(delta: float) -> void:
 				move = facing
 			elif flat.length() < 3.0:
 				anim = "ready"
-			if cooldown <= 0.0 and flat.length() < spec.range and absf(rel.y) < 3.0 and p.state != Player.S.DEAD and _turn_free():
+			if kind == "amphi" and cooldown <= 0.0 and flat.length() > 3.5 and flat.length() < 9.0 and is_on_floor():
+				velocity = flat.normalized() * 11.0 + Vector3(0, 7.0, 0)
+				state = E.STRIKE
+				timer = 0.55
+				cooldown = 1.0
+				p.danger = maxf(p.danger, 0.4)
+				Sfx.play("alien", 1.8)
+			elif cooldown <= 0.0 and flat.length() < spec.range and absf(rel.y) < 3.0 and p.state != Player.S.DEAD and _turn_free():
 				if not ranged or p.ray(global_position + Vector3(0, 0.4, 0), mark().global_position + Vector3(0, 0.6, 0)).is_empty():
 					state = E.WINDUP
 					timer = spec.windup
@@ -172,6 +184,11 @@ func _physics_process(delta: float) -> void:
 		E.STRIKE:
 			timer -= delta
 			anim = "aim" if spec.range > 5.0 else "punch1"
+			if kind == "amphi" and not is_on_floor():
+				anim = "airkick"
+				move = facing * 2.0
+				if flat.length() < 1.4 and timer > 0.0 and mark() == p:
+					p.damage(spec.dmg, global_position)
 			if timer <= 0.0:
 				state = E.CHASE
 				cooldown = randf_range(1.0, 2.2)
@@ -272,6 +289,10 @@ func _slide() -> void:
 	move_and_slide()
 	velocity /= k
 
+## Bosses cannot be taken down, thrown or suspended.
+func is_boss() -> bool:
+	return kind in ["jackal", "serpent"]
+
 ## Who this foe is attacking: its prey, unless Moshe gets close.
 func mark() -> Node3D:
 	if is_instance_valid(prey) and level.player.global_position.distance_to(global_position) > 5.0:
@@ -312,7 +333,7 @@ func _do_attack() -> void:
 			if target == p:
 				p.damage(spec.dmg, global_position)
 			else:
-				(target as Hazards.Sapling).hit(spec.dmg)
+				target.call("hit", spec.dmg)
 		Sfx.play("whoosh", 1.2)
 
 ## Gives a lookout a beat to walk and a cone of sight drawn on the ground.

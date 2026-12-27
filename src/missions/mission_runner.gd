@@ -21,7 +21,9 @@ var elapsed := 0.0
 var group := ""
 var civ: Civilian
 var courier: Node3D
-var boss: Jackal
+var boss: Enemy
+var spots: Array = []
+var escort: Transit.Escort
 var stat_base := 0
 var over := false
 var fail_reason := ""
@@ -121,6 +123,10 @@ func objective_text() -> String:
 		t += "  (%d left)" % get_tree().get_nodes_in_group("fire").size()
 	elif obj.type == "rescue_many":
 		t += "  %d/%d" % [people.filter(func(c): return c.done).size(), people.size()]
+	elif obj.type == "touch":
+		t += "  %d/%d" % [obj.spots.size() - spots.size(), obj.spots.size()]
+	elif obj.type == "escort" and is_instance_valid(escort):
+		t += "  -  health %d%%" % ceili(maxf(0.0, escort.hp) / escort.max_hp * 100.0)
 	elif obj.type == "protect" and is_instance_valid(sapling):
 		t += "  -  wave %d/%d, plant %d%%" % [obj.waves.size() - waves_left.size(), obj.waves.size(), ceili(maxf(0.0, sapling.hp) / sapling.max_hp * 100.0)]
 	return t
@@ -191,6 +197,23 @@ func _begin_step() -> void:
 			e.set_physics_process(false)
 			courier = e
 			timer = courier.position.distance_to(resolve(obj.to) + Vector3(0, 6, 0)) / obj.speed + 8.0
+		"touch":
+			spots.clear()
+			for at in obj.spots:
+				var mark := MeshKit.inst(MeshKit.loft([[0.45, 0.02, 0.02], [0.0, 0.3, 0.3], [-0.45, 0.02, 0.02]], 6),
+					Mats.color(Color(0.35, 0.95, 1.0), 1.0), resolve(at) + Vector3(0, 1.3, 0), level)
+				spots.append(mark)
+			for s in obj.get("spawns", []):
+				var e := level.enemy(s[0], s[1] + Vector3(0, 0.9, 0), "guards")
+				e.facing = (p.global_position - e.position).slide(Vector3.UP).normalized()
+		"escort":
+			escort = Transit.Escort.new()
+			escort.level = level
+			escort.position = obj.from
+			escort.goal = obj.to
+			escort.died.connect(func(): _fail("The scientist was killed"))
+			level.add_child(escort)
+			waves_left = obj.waves.duplicate()
 		"stealth":
 			alarmed = false
 			for s in obj.lookouts:
@@ -239,9 +262,16 @@ func _begin_step() -> void:
 			_set_target(resolve(obj.at) + Vector3(0, 3.0, 0))
 			_attack_wave()
 		"boss":
-			boss = level.enemy("jackal", resolve(obj.at) + Vector3(0, 0.9, -6), group) as Jackal
-			boss.phase_changed.connect(_boss_phase)
+			boss = level.enemy(obj.get("kind", "jackal"), resolve(obj.at) + Vector3(0, 0.9, -6), group)
+			boss.connect("phase_changed", _boss_phase)
 			Sfx.music("music_boss")
+
+## Attackers come for the scientist at points along the walk.
+func _escort_wave() -> void:
+	for s in waves_left.pop_front().foes:
+		var e := level.enemy(s[0], s[1] + Vector3(0, 0.9, 0), group)
+		e.prey = escort
+		e.call_deferred("alert")
 
 ## Sends the next band of burners at the Mother Plant.
 func _attack_wave() -> void:
@@ -286,6 +316,10 @@ func _solid(b: Breakable) -> void:
 	b.add_child(body)
 
 func _boss_phase(n: int) -> void:
+	if boss is Serpent:
+		_serpent_phase(boss as Serpent, n)
+		return
+	var jackal := boss as Jackal
 	if n == 2:
 		say([["Iron Jackal", "Enough. Shield up."], ["Master Sean", "Three pylons just lit around him. Break them."]])
 		for off in [Vector3(-12, 1.2, 0), Vector3(12, 1.2, 0), Vector3(0, 1.2, 12)]:
@@ -293,11 +327,29 @@ func _boss_phase(n: int) -> void:
 			b.position = off
 			b.size = Vector3(0.9, 2.4, 0.9)
 			level.add_child(b)
-			boss.pylons.append(b)
+			jackal.pylons.append(b)
 		level.health(Vector3(0, 0.8, -12))
 	elif n == 3:
 		say([["Iron Jackal", "Suit's running hot. Good!"], ["Moshe", "Jump the shockwaves. Bind him while he winds up."]])
 		level.health(Vector3(-10, 0.8, 8))
+
+func _serpent_phase(serpent: Serpent, n: int) -> void:
+	if n == 2:
+		say([["The Pale Serpent", "I have grown back from worse, gardener."], ["Master Sean", "Three tanks just lit. It's drinking from them. Break them!"]])
+		for off in [Vector3(-13, 1.6, -24), Vector3(13, 1.6, -24), Vector3(0, 1.6, -44)]:
+			var b := Breakable.new()
+			b.style = "vat"
+			b.size = Vector3(2.0, 3.2, 2.0)
+			b.hp = 50.0
+			b.position = off
+			level.add_child(b)
+			_solid(b)
+			serpent.tanks.append(b)
+		level.health(Vector3(-10, 0.8, -6))
+	elif n == 3:
+		say([["The Pale Serpent", "You cannot tie what you cannot see."], ["Moshe", "A slam or the Seven Leaves will shake it into sight."]])
+		level.player.gain(100.0)
+		level.health(Vector3(10, 0.8, -6))
 
 func _advance() -> void:
 	if over:
@@ -319,7 +371,7 @@ func _fail(reason: String) -> void:
 ## S, A, B or C from speed, injuries and the longest chain.
 func rank() -> String:
 	var p := level.player
-	var par: float = [200.0, 210.0, 240.0, 300.0, 300.0][index]
+	var par: float = [200.0, 210.0, 240.0, 300.0, 300.0, 280.0, 300.0, 280.0, 320.0, 330.0][index]
 	var score := 0.0
 	score += clampf(2.0 - elapsed / par, 0.0, 1.0) * 40.0
 	score += clampf(1.0 - p.hurt_total / 150.0, 0.0, 1.0) * 40.0
@@ -434,6 +486,42 @@ func _process(delta: float) -> void:
 			_set_target(e.global_position)
 			if timer <= 0.0:
 				_fail("The courier escaped")
+		"touch":
+			var use: bool = obj.get("use", false)
+			var near: Node3D = null
+			for m in spots.duplicate():
+				var d: float = p.global_position.distance_to((m as Node3D).global_position)
+				(m as Node3D).rotate_y(delta * 3.0)
+				if near == null or d < p.global_position.distance_to(near.global_position):
+					near = m
+				if d < 2.8 and (not use or p.pressed("interact")):
+					spots.erase(m)
+					Fx.burst(level, (m as Node3D).global_position, Color(0.35, 0.95, 1.0), 24, 5.0)
+					Sfx.play("pickup")
+					m.queue_free()
+					var note: int = obj.spots.size() - spots.size() - 1
+					if obj.has("notes"):
+						say([obj.notes[note]])
+			p.prompt = "[%s] Throw the switch" % Game.binding_name("interact") if use and near and p.global_position.distance_to(near.global_position) < 2.8 else ""
+			if spots.is_empty():
+				p.prompt = ""
+				if obj.get("halt", false):
+					for train in get_tree().get_nodes_in_group("train"):
+						(train as Transit.Train).halted = true
+				_advance()
+			elif near:
+				_set_target(near.global_position - Vector3(0, 1.3, 0))
+		"escort":
+			if not is_instance_valid(escort):
+				return
+			_set_target(escort.goal)
+			var walked: float = 1.0 - escort.position.distance_to(obj.to) / (obj.from as Vector3).distance_to(obj.to)
+			if not waves_left.is_empty() and walked >= waves_left[0].at:
+				p.toast("They've found you!")
+				_escort_wave()
+			if escort.arrived and get_tree().get_nodes_in_group(group).is_empty():
+				escort.queue_free()
+				_advance()
 		"stealth":
 			var watch := get_tree().get_nodes_in_group(group)
 			if watch.is_empty():

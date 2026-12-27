@@ -628,6 +628,7 @@ func seven_leaves() -> bool:
 	for n in get_tree().get_nodes_in_group("foe_shot"):
 		n.queue_free()
 	Hazards.douse_near(get_tree(), centre + Vector3(0, -HALF, 0), 11.0)
+	_uncover(16.0)
 	rig.shake = 1.0
 	Sfx.play("boom", 1.3)
 	Sfx.play("alien", 0.8)
@@ -637,6 +638,12 @@ func seven_leaves() -> bool:
 		_begin("cast", 0.4, 9.0)
 	return true
 
+## Shows up anything hiding nearby.
+func _uncover(reach: float) -> void:
+	for n in get_tree().get_nodes_in_group("enemy"):
+		if n is Serpent and (n as Serpent).global_position.distance_to(global_position) < reach:
+			(n as Serpent).reveal()
+
 ## True when a blow or shot is about to land.
 func in_peril() -> bool:
 	for n in get_tree().get_nodes_in_group("enemy"):
@@ -645,6 +652,8 @@ func in_peril() -> bool:
 		if e.state == Enemy.E.WINDUP and e.timer < 0.32 and d < float(e.spec.range) + 1.5:
 			return true
 		if e is Jackal and (e as Jackal).mode in ["charge", "swipe_up"] and d < 5.0:
+			return true
+		if e is Serpent and (e as Serpent).mode in ["lunge", "sweep_up"] and d < 5.0:
 			return true
 	for n in get_tree().get_nodes_in_group("foe_shot"):
 		var b := n as Projectile
@@ -1055,6 +1064,7 @@ func strike(reach: float, min_dot: float, dmg: float, knock: float, heavy: bool)
 func slam_land() -> void:
 	strike(3.8, -1.0, 22.0, 8.0, true)
 	Hazards.douse_near(get_tree(), global_position + Vector3(0, -HALF, 0), 4.0)
+	_uncover(9.0)
 	Sfx.play("boom", 1.4)
 	rig.shake = 1.0
 	Fx.burst(level, global_position + Vector3(0, -HALF, 0), Color(0.55, 0.5, 0.45), 18, 6.0, 0.2, 0.45)
@@ -1103,7 +1113,7 @@ func _hurt(delta: float) -> void:
 ## Stealth takedown, suspension and finishers.
 func interact() -> void:
 	var e := nearest_enemy(2.6)
-	if e == null or e.kind == "jackal":
+	if e == null or e.is_boss():
 		return
 	var rel := e.global_position - global_position
 	facing = rel.slide(Vector3.UP).normalized()
@@ -1128,7 +1138,7 @@ func interact() -> void:
 func context_prompt() -> String:
 	var key: String = Game.binding_name("interact")
 	var e := nearest_enemy(2.6)
-	if e and e.kind != "jackal":
+	if e and not e.is_boss():
 		if not e.aware:
 			return "[%s] Takedown" % key
 		if e.is_bound():

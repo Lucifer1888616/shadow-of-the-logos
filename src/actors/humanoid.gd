@@ -25,6 +25,7 @@ const GEAR := {
 	"suit_pleiadian": ["halfmask", "hemp", "bracers", "pauldrons"], "suit_kemetic": ["halfmask", "hemp", "bracers", "collar", "sash"],
 	"suit_obsidian": ["halfmask", "hemp", "bracers", "pauldrons"],
 	"civ_coat": ["tails", "hair"], "civ_red": ["longhair"],
+	"amphi": ["snout", "tail", "bracers"], "serpent": ["snout", "tail", "pauldrons"],
 	"burner": ["beanie", "pack", "bracers"], "broker": ["tails", "hair", "pistol", "pauldrons"],
 	"thug": ["beanie", "tails"], "gunner": ["hair", "tails", "pistol"], "brute": ["pauldrons", "bracers"],
 	"jackal": ["jackal", "pauldrons", "bracers", "pack", "cannon"], "civ": ["cap"],
@@ -286,6 +287,20 @@ func _dress(gear: Array) -> void:
 				_taper(torso, Vector4(0.14 * b, 0.48, 0.07, 0.19), Vector4(0.11 * b, 0.16, 0.06, 0.17), ACCENT)
 				for s in [-1.0, 1.0]:
 					_tube(torso, [[0.62, 0.035, 0.035], [0.36, 0.055, 0.055]], 6, DARK, 1.0, Vector3(s * 0.1, 0, 0.27))
+			"snout":
+				# A long reptile muzzle and a ridge of spines.
+				_taper(head, Vector4(0.06, 0.15, 0.05, -0.135), Vector4(0.045, 0.085, 0.085, -0.14), SKIN)
+				for k in 3:
+					_taper(head, Vector4(0.004, 0.37 - k * 0.04, 0.008, 0.02 + k * 0.055), Vector4(0.012, 0.27 - k * 0.04, 0.028, k * 0.045), HAIR)
+			"tail":
+				var at := Vector3(0, -0.02, 0.1)
+				for k in 4:
+					var next := at + Vector3(0, -0.17 + k * 0.025, 0.2)
+					var a := 0.075 - k * 0.016
+					var c := 0.06 - k * 0.015
+					_block(hips, [at + Vector3(-a, a, 0), at + Vector3(a, a, 0), next + Vector3(c, c, 0), next + Vector3(-c, c, 0),
+						at + Vector3(-a, -a, 0), at + Vector3(a, -a, 0), next + Vector3(c, -c, 0), next + Vector3(-c, -c, 0)], SKIN)
+					at = next
 			"skirt":
 				_tube(hips, [[0.09, 0.155, 0.115], [-0.1, 0.185, 0.15], [-0.45, 0.19, 0.15], [-0.84, 0.23, 0.18]], 9, PELVIS, b, Vector3.ZERO, false, false)
 				_taper(hips, Vector4(0.05, 0.08, 0.008, -0.125), Vector4(0.085, -0.7, 0.008, -0.185), ACCENT)

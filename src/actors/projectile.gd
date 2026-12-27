@@ -9,12 +9,13 @@ var life := 2.0
 var level: Level
 ## A firebomb falls in an arc and leaves a fire where it lands.
 var bomb := false
+var acid := false
 const DROP := 14.0
 
 func _ready() -> void:
 	add_to_group("shot" if friendly else "foe_shot")
 	if not friendly:
-		MeshKit.inst(MeshKit.box(Vector3.ONE * 0.22), Mats.color(Color(1.0, 0.45, 0.15), 0.9), Vector3.ZERO, self)
+		MeshKit.inst(MeshKit.box(Vector3.ONE * 0.22), Mats.color(Color(0.5, 1.0, 0.2) if acid else Color(1.0, 0.45, 0.15), 0.9), Vector3.ZERO, self)
 		return
 	# A knot of hemp trailing leaves.
 	MeshKit.inst(MeshKit.loft([[0.13, 0.03, 0.03], [0.03, 0.13, 0.13], [-0.11, 0.04, 0.04]], 6), Mats.color(Color(0.62, 0.74, 0.3), 0.8), Vector3.ZERO, self)
@@ -62,7 +63,7 @@ func _physics_process(delta: float) -> void:
 	if bomb:
 		for n in get_tree().get_nodes_in_group("sapling"):
 			if (n as Node3D).global_position.distance_to(global_position - Vector3(0, 1.0, 0)) < 1.2:
-				(n as Hazards.Sapling).hit(dmg)
+				n.call("hit", dmg)
 				_burst_into_flame((n as Node3D).global_position + Vector3(1.6, 0, 1.0))
 				return
 	if level.player and level.player.global_position.distance_to(global_position) < 0.8:
@@ -71,6 +72,7 @@ func _physics_process(delta: float) -> void:
 
 func _burst_into_flame(at: Vector3) -> void:
 	var f := Hazards.Fire.new()
+	f.acid = acid
 	f.level = level
 	f.radius = 1.0
 	f.life = 5.0

@@ -7,6 +7,7 @@ extends Enemy
 
 signal phase_changed(n: int)
 
+var title := "IRON JACKAL"
 var phase := 1
 var mode := "stalk"
 var mode_t := 2.0

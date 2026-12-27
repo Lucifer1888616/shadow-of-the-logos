@@ -5,6 +5,7 @@ class_name Hazards
 class Fire extends Node3D:
 	var level: Level
 	var radius := 1.3
+	var acid := false
 	var life := -1.0  # negative: burns until put out
 	var _t := 0.0
 	var _flames: Array = []
@@ -15,8 +16,10 @@ class Fire extends Node3D:
 			add_to_group("fire")
 		add_to_group("blaze")
 		var cols := [Color(1.0, 0.35, 0.05), Color(1.0, 0.65, 0.1), Color(1.0, 0.92, 0.35)]
+		if acid:
+			cols = [Color(0.2, 0.7, 0.1), Color(0.5, 0.95, 0.2), Color(0.85, 1.0, 0.45)]
 		for i in 7:
-			var h := 2.7 - (i % 3) * 0.55
+			var h := (0.5 if acid else 2.7) - (i % 3) * (0.1 if acid else 0.55)
 			var f := MeshKit.inst(MeshKit.loft([[h, 0.01, 0.01], [h * 0.45, 0.3, 0.3], [0.0, 0.46, 0.46]], 5), Mats.color(cols[i % 3], 1.0),
 				Vector3(cos(i * 2.4), 0, sin(i * 2.4)) * radius * (0.25 + 0.45 * (i % 2)), self)
 			_flames.append(f)

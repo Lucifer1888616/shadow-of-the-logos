@@ -11,7 +11,7 @@ const TITLES := [
 	"The Saturnian Broadcast", "City Under Siege", "Descent into the Hidden Citadel",
 	"The Avatar of the Black Cube", "Beyond the False Absolute",
 ]
-const BUILT := 5
+const BUILT := 10
 
 static func get_mission(i: int) -> Dictionary:
 	match i:
@@ -19,7 +19,12 @@ static func get_mission(i: int) -> Dictionary:
 		1: return _two()
 		2: return _three()
 		3: return _four()
-		_: return _five()
+		4: return _five()
+		5: return _six()
+		6: return _seven()
+		7: return _eight()
+		8: return _nine()
+		_: return _ten()
 
 static func _one() -> Dictionary:
 	return {"level": "undercroft", "filament": false, "objectives": [
@@ -166,5 +171,117 @@ static func _five() -> Dictionary:
 		["Burner", "...I can't remember."],
 		["Min-Hapi", "Do not hate him. Someone took his asking. Give it back if you can."],
 		["Commander Vael Orion", "Voss flew his cutting to Meridian Tower. He means to broadcast the resin through the air."],
-		["", "End of Act I. Missions 6 to 20 are not yet made."],
+		["", "End of Act I."],
+	]}
+
+static func _six() -> Dictionary:
+	return {"level": "harbor", "filament": true, "objectives": [
+		{"text": "Set Sean's listeners on the three crane tops", "type": "touch",
+			"spots": [Vector3(30, 22.0, 22), Vector3(-30, 22.0, -2), Vector3(30, 22.0, -34)], "say": [
+				["Master Sean", "Voss moved the resin by sea. Three listeners, up high, and I'll hear which ship."],
+				["Moshe", "Up high. Good. I've had enough of the ground tonight."]]},
+		{"text": "Bring down the Covenant's watchers", "type": "defeat", "cp": Vector3(0, 0.1, 30),
+			"spawns": [["drone", Vector3(18, 8, -6)], ["drone", Vector3(26, 9, -20)], ["drone", Vector3(8, 7, -18)], ["drone", Vector3(24, 10, 6)]], "say": [
+				["Master Sean", "They heard you. Drones, coming in off the water."]]},
+		{"text": "Board the freighter", "type": "reach", "at": Vector3(45, 4.5, -20), "radius": 7.0, "cp": Vector3(20, 0.1, -20), "say": [
+			["Sir Jacob", "The Ma'at's Regret. Cute. The big one alongside."]]},
+		{"text": "Deal with the crew", "type": "defeat", "cp": Vector3(45, 4.6, -30),
+			"spawns": [["amphi", Vector3(45, 4.6, -12)], ["amphi", Vector3(42, 4.6, -26)], ["gunner", Vector3(48, 4.6, -30)]], "say": [
+				["Commander Vael Orion", "Those are no longshoremen. Amphibinoids of the Kharzathi, wearing coats."],
+				["Crewman", "Kkh. The warm one came to us."]]},
+	], "outro": [
+		["Master Sean", "Manifest says resin, tanks and passengers. Twelve passengers. All doctors of something."],
+		["Commissioner Ward", "I have twelve missing scientists on my desk."],
+		["Moshe", "Then we have the same list."],
+	]}
+
+static func _seven() -> Dictionary:
+	return {"level": "city", "filament": true, "objectives": [
+		{"text": "Search the three missing scientists' rooftops", "type": "touch", "spots": ["roof:5", "roof:20", "roof:33"],
+			"notes": [
+				["Moshe", "A greenhouse diary. 'Voss asked whether doubt has a molecule.'"],
+				["Moshe", "Train tokens, a whole bag. Ashfield line."],
+				["Moshe", "A note: 'If they come, I will leave by the Ashfield subway. Dr. Lena Marsh.'"]], "say": [
+				["Commissioner Ward", "Three of the twelve gardened on their roofs. Start there."]]},
+		{"text": "Walk Dr. Marsh to the Ashfield subway (stay close)", "type": "escort",
+			"from": Vector3(34, 0, 56), "to": Vector3(34, 0, -24), "cp": Vector3(34, 0.1, 62),
+			"waves": [
+				{"at": 0.15, "foes": [["thug", Vector3(34, 0.1, 34)], ["amphi", Vector3(36, 0.1, 30)]]},
+				{"at": 0.55, "foes": [["amphi", Vector3(32, 0.1, -6)], ["amphi", Vector3(36, 0.1, -10)], ["gunner", Vector3(34, 0.1, -16)]]}], "say": [
+				["Dr. Marsh", "You're him. The leaves. I've been hiding in a ventilation shed for two days."],
+				["Moshe", "Walk when I'm with you. Stop when I say."]]},
+	], "outro": [
+		["Dr. Marsh", "He didn't want our formulas. He wanted us to test whether a mind can be asked nothing."],
+		["Moshe", "Can it?"],
+		["Dr. Marsh", "For a while. That's what frightens me. The others are below the line, in a laboratory that isn't on any map."],
+	]}
+
+static func _eight() -> Dictionary:
+	return {"level": "subway", "filament": true, "objectives": [
+		{"text": "Get down the line (mind the trains)", "type": "reach", "at": "platform", "radius": 6.0, "say": [
+			["Sir Jacob", "Service never stopped down there. The red lamp means one is coming."],
+			["Moshe", "Who's driving?"],
+			["Sir Jacob", "Nobody Ward can find."]]},
+		{"text": "Throw the three signal switches to stop the trains", "type": "touch", "use": true, "halt": true, "cp": "platform",
+			"spots": [Vector3(12.5, 1.2, -30), Vector3(-12.5, 1.2, -52), Vector3(12.5, 1.2, -66)],
+			"spawns": [["amphi", Vector3(10.5, 1.3, -40)], ["thug", Vector3(-10.5, 1.3, -58)]], "say": [
+				["Master Sean", "Three switches on the platforms. Throw them and the line goes dead."]]},
+		{"text": "Clear the ambush", "type": "defeat", "cp": Vector3(-10.5, 1.3, -64),
+			"spawns": [["amphi", Vector3(-10.5, 1.3, -82)], ["amphi", Vector3(10.5, 1.3, -86)], ["amphi", Vector3(0, 0.1, -90)], ["gunner", Vector3(10.5, 1.3, -96)]], "say": [
+				["Amphibinoid", "Kkh! The trains stop, and the rope one walks in."]]},
+		{"text": "Reach the hatch", "type": "reach", "at": "hatch", "radius": 6.0, "cp": Vector3(10.5, 1.3, -96), "say": [
+			["Commander Vael Orion", "The warmth readings end at a hatch, north platform."]]},
+	], "outro": [
+		["Commander Vael Orion", "Below is Kharzathi work. Old. My people lost a war partly in rooms like it."],
+		["Moshe", "You can wait here."],
+		["Commander Vael Orion", "No. But thank you for asking."],
+	]}
+
+static func _nine() -> Dictionary:
+	return {"level": "lab", "filament": true, "objectives": [
+		{"text": "Free the scientists", "type": "free", "cages": [Vector3(-14, 0, 4), Vector3(14, 0, 0), Vector3(0, 0, -6)], "say": [
+			["Dr. Okafor", "Don't let them give us the second dose. After the second you don't mind the cage."],
+			["Moshe", "Do you mind it now?"],
+			["Dr. Okafor", "Very much."],
+			["Moshe", "Good."]]},
+		{"text": "Break the growth tanks", "type": "break", "style": "vat", "cp": Vector3(0, 0.1, 8),
+			"targets": [[Vector3(-10, 1.6, -30), Vector3(2.4, 3.2, 2.4)], [Vector3(10, 1.6, -30), Vector3(2.4, 3.2, 2.4)], [Vector3(-6, 1.6, -44), Vector3(2.4, 3.2, 2.4)], [Vector3(6, 1.6, -44), Vector3(2.4, 3.2, 2.4)]],
+			"spawns": [["amphi", Vector3(-8, 0.1, -36)], ["amphi", Vector3(8, 0.1, -36)]], "say": [
+				["Master Sean", "Those tanks are growing something with a great many teeth."]]},
+		{"text": "Defeat the Pale Serpent", "type": "boss", "kind": "serpent", "at": Vector3(0, 0.1, -22), "cp": Vector3(0, 0.1, -8), "say": [
+			["The Pale Serpent", "I wore a banker for a year. A councilman for two. None of them was ever asked a hard question."],
+			["Moshe", "Here's one. Why are you doing this?"],
+			["The Pale Serpent", "...Kkh. Die."],
+			["Master Sean", "It heals. Tie it and the wounds stay open."]]},
+	], "outro": [
+		["The Pale Serpent", "The doctor... promised us a city that would not object."],
+		["Moshe", "You would have had to live in it."],
+		["Dr. Okafor", "His transmitter is on Meridian Tower. He starts at dawn."],
+	]}
+
+static func _ten() -> Dictionary:
+	return {"level": "tower", "filament": true, "objectives": [
+		{"text": "Climb to the first terrace", "type": "reach", "at": "first", "radius": 30.0, "say": [
+			["Commissioner Ward", "Meridian security won't let us past the lobby."],
+			["Moshe", "I wasn't going to use the lobby."]]},
+		{"text": "Clear the first terrace", "type": "defeat", "cp": "first",
+			"spawns": [["thug", Vector3(-10.5, 24.1, 4)], ["gunner", Vector3(10.5, 24.1, -4)], ["drone", Vector3(0, 27, 15)], ["thug", Vector3(0, 24.1, -10.5)]], "say": [
+				["Security", "Sir, this is private property."]]},
+		{"text": "Climb to the second terrace", "type": "reach", "at": "second", "radius": 30.0, "cp": "first"},
+		{"text": "Break the two relay dishes", "type": "break", "cp": "second",
+			"targets": [[Vector3(-7.5, 49.5, -7.5), Vector3(1.0, 3.0, 1.0)], [Vector3(7.5, 49.5, -7.5), Vector3(1.0, 3.0, 1.0)]],
+			"spawns": [["amphi", Vector3(-7.5, 48.1, 0)], ["drone", Vector3(8, 52, 8)], ["drone", Vector3(-8, 52, -8)]], "say": [
+				["Master Sean", "Two relays on that level. Without them the signal can't leave the tower."]]},
+		{"text": "Reach the top", "type": "reach", "at": "crown", "radius": 9.0, "cp": "second"},
+		{"text": "Destroy the transmitter before dawn", "type": "break", "cp": "crown",
+			"targets": [[Vector3(0, 75.0, -2), Vector3(1.8, 6.0, 1.8)]],
+			"spawns": [["brute", Vector3(3.5, 72.1, 3)], ["gunner", Vector3(-4, 72.1, -4)]], "say": [
+				["Dr. Voss", "Mr. Reed. Look down. Three hundred thousand people, each one anxious. I can end that."],
+				["Moshe", "By ending the one who's anxious."],
+				["Dr. Voss", "By ending the question."]]},
+	], "outro": [
+		["Dr. Voss", "(from a helicopter) The tower was a rehearsal. The Architects have a far better theatre."],
+		["Commander Vael Orion", "Architects. He has the Mantids."],
+		["Min-Hapi", "You broke a mouth, not the wish to speak for everyone. Rest. Then look again."],
+		["", "End of Act II. Missions 11 to 20 are not yet made."],
 	]}

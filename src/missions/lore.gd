@@ -44,8 +44,9 @@ const DOSSIERS := [
 	["Syndicate enforcers", "Heavy coats, heavier fists. Light blows will not move a brute until he is tied."],
 	["Burners", "Syndicate hands paid to torch gardens, most of them dosed with resin first. Their bombs leave fire behind."],
 	["The Broker", "Runs the Obsidian Syndicate's harbor trade. Likes money, not the product."],
+	["The Pale Serpent", "An Amphibinoid who has worn many faces in the city. Regrows what is cut, unless held."],
 	["Iron Jackal", "A mercenary in salvaged plating. His charge does not turn well."],
-	["Amphibinoids", "Martian peoples of the Kharzathi Empire. Infiltrators are reported below the subway."],
+	["Amphibinoids", "Martian peoples of the Kharzathi Empire. Their infiltrators work below the subway. They leap before they strike."],
 	["Mantid Architects", "Builders of artificial worlds. Not all agree that builders own what they build."],
 ]
 

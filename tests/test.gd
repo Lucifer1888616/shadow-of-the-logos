@@ -51,7 +51,7 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
-	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_act_one, test_missions, test_boss, test_challenges, test_saves]:
+	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_act_one, test_act_two, test_tower, test_missions, test_boss, test_challenges, test_saves]:
 		print("== ", t.get_method())
 		await t.call()
 	print("\n%d checks, %d failures" % [checks, fails])
@@ -536,12 +536,114 @@ func test_act_one() -> void:
 			break
 	ok(R().over and R().fail_reason == "The Mother Plant burned", "left alone, burners destroy the plant (%s)" % R().fail_reason)
 
+func test_act_two() -> void:
+	# Trains hit, warn and can be stopped.
+	await start("mission", 7)
+	var train: Transit.Train = get_tree().get_nodes_in_group("train")[0]
+	P().teleport(Vector3(train.x, 0.1, -20))
+	P().invuln = 0.0
+	var full := P().hp
+	train.wait = 0.1
+	for i in 600:
+		await get_tree().physics_frame
+		if P().stats.has("train_hit"):
+			break
+	ok(P().hp < full and absf(P().velocity.x) > 3.0, "a train strikes and throws Moshe aside")
+	for t in get_tree().get_nodes_in_group("train"):
+		t.halted = true
+		t.running = false
+		t.wait = 0.1
+	await frames(60)
+	ok(not train.running, "halted trains stay away")
+	# The escort walks only with company, and can be lost.
+	await start("mission", 6, 1)
+	var e: Transit.Escort = R().escort
+	P().teleport(Vector3(34, 0.1, 90))
+	var at := e.position
+	await frames(60)
+	ok(e.position.distance_to(at) < 0.1, "the scientist waits alone")
+	P().teleport(Vector3(34, 0.1, 60))
+	await frames(90)
+	ok(e.position.distance_to(at) > 2.0, "and walks with Moshe near (%.1f m)" % e.position.distance_to(at))
+	e.hit(9999)
+	ok(R().over, "losing them fails the step")
+	# Amphibinoids leap.
+	await arena()
+	var a := dummy("amphi", Vector3(0, 0, -7))
+	a.facing = Vector3(0, 0, 1)
+	a.alert()
+	a.cooldown = 0.0
+	var rose := 0.0
+	var y := a.global_position.y
+	for i in 40:
+		await get_tree().physics_frame
+		rose = maxf(rose, a.global_position.y - y)
+	ok(rose > 0.6, "amphibinoids leap (%.1f m)" % rose)
+	# The Pale Serpent.
+	await start("mission", 8, 2)
+	var s := R().boss as Serpent
+	ok(s != null, "the Serpent appears")
+	P().teleport(Vector3(0, 0.1, 30))
+	s.set_physics_process(false)
+	s.hit(60, Vector3.ZERO, true)
+	var hurt := s.hp
+	s.set_physics_process(true)
+	await frames(60)
+	ok(s.hp > hurt + 2.0, "its wounds close")
+	s.bind()
+	hurt = s.hp
+	await frames(60)
+	ok(s.hp <= hurt + 0.1, "binding stops the healing")
+	s.hit(s.hp - s.max_hp * 0.6, Vector3.ZERO, true)
+	await frames(3)
+	ok(s.phase == 2 and s.tanks.size() == 3 and s.healing() >= 14.0, "phase 2 drinks from tanks")
+	for t in s.tanks.duplicate():
+		t.hit(999)
+	await frames(3)
+	ok(s.healing() < 14.0, "breaking them stops it")
+	s.hit((s.hp - s.max_hp * 0.3) / 0.7 + 1.0, Vector3.ZERO, true)
+	s.mode = "stalk"
+	s.mode_t = 9.0
+	s.bound_t = 0.0
+	s.seen_t = 0.0
+	await frames(5)
+	ok(s.phase == 3 and s.model.skin_mesh.material_override != s.model.mat, "phase 3 fades from sight")
+	P().teleport(s.global_position + Vector3(0, -0.8, 6))
+	P().bloom = 100.0
+	P().seven_leaves()
+	await frames(5)
+	ok(s.model.skin_mesh.material_override == s.model.mat, "Seven Leaves shows it")
+	s.hit(9999, Vector3.ZERO, true)
+	await frames(10)
+	ok(s.is_dead() and R().step == 3, "defeating it ends the mission")
+
+## Tower terraces are real places to climb to, not just checkpoints.
+func test_tower() -> void:
+	await start("mission", 9)
+	P().teleport(Vector3(0, 0.1, 14), 0.0)
+	await frames(10)
+	var up := await drive(1500, func(): return R().step >= 1)
+	release()
+	ok(up, "climbs to the first terrace (%.0f m)" % P().global_position.y)
+	clear_enemies()
+	await frames(10)
+	up = await drive(1500, func(): return R().step >= 3)
+	release()
+	ok(up, "climbs to the second (%.0f m)" % P().global_position.y)
+	for b in get_tree().get_nodes_in_group(R().group):
+		b.hit(999)
+	clear_enemies()
+	await frames(10)
+	up = await drive(1500, func(): return R().step >= 5)
+	release()
+	ok(up, "and to the top (%.0f m)" % P().global_position.y)
+
 func test_missions() -> void:
 	Game.new_progress()
 	for m in Missions.BUILT:
 		await start("mission", m)
 		var guard := 0
-		while not R().over and guard < 400:
+		while not R().over and guard < 700:
 			guard += 1
 			var o: Dictionary = R().obj
 			P().hp = P().max_hp
@@ -569,6 +671,18 @@ func test_missions() -> void:
 				R().boss.die()
 			elif o.type in ["stealth", "protect"]:
 				clear_enemies()
+			elif o.type == "touch":
+				if not R().spots.is_empty():
+					var spot: Node3D = R().spots[0]
+					P().teleport(spot.global_position - Vector3(0, 1.2, 0))
+					await frames(8)
+					if o.get("use", false):
+						await tap("interact")
+			elif o.type == "escort":
+				clear_enemies()
+				R().escort.position = R().escort.goal
+				R().waves_left.clear()
+				R().escort.arrived = true
 			elif o.type == "free":
 				for b in get_tree().get_nodes_in_group(R().group):
 					b.hit(999)

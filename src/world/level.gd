@@ -188,7 +188,13 @@ func health(pos: Vector3) -> void:
 	add_child(p)
 
 func enemy(kind: String, pos: Vector3, group := "") -> Enemy:
-	var e: Enemy = Jackal.new() if kind == "jackal" else Enemy.new()
+	var e: Enemy
+	if kind == "jackal":
+		e = Jackal.new()
+	elif kind == "serpent":
+		e = Serpent.new()
+	else:
+		e = Enemy.new()
 	e.kind = kind
 	e.position = pos
 	e.level = self

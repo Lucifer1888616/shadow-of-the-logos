@@ -102,6 +102,11 @@ func _make_level(kind: String) -> Level:
 		l = Undercroft.new()
 	elif kind == "harbor":
 		l = Harbor.new()
+	elif kind in ["subway", "lab"]:
+		l = Underground.new()
+		(l as Underground).lab = kind == "lab"
+	elif kind == "tower":
+		l = Tower.new()
 	else:
 		l = City.new()
 		(l as City).quarter = kind.begins_with("quarter")
