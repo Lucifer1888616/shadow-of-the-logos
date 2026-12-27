@@ -9,6 +9,12 @@ rope, and guards her sacred herb. Godot 4.7, Compatibility renderer, GDScript on
 scripts and screenshots; **no person has played it through yet.** See
 [docs/STATUS.md](docs/STATUS.md).
 
+## Trailer
+
+[![Watch the Ganja Man commercial](docs/images/trailer.png)](downloads/ganja-man-trailer.mp4)
+
+[Watch the commercial](downloads/ganja-man-trailer.mp4) (62 seconds, 22 MB).
+
 ![Ganja Man, a rooftop swing and Seven Leaves](docs/images/screens.png)
 
 **Mature content:** cannabis is a central theme of the story.
