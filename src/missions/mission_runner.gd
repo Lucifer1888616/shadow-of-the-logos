@@ -9,6 +9,7 @@ var mode := "mission"  # mission, trial, arena
 var index := 0
 var data: Dictionary
 var step := 0
+var started_at := 0
 var obj: Dictionary = {}
 var dialogue: Array = []
 var line_t := 0.0
@@ -16,6 +17,7 @@ var marker: Node3D
 var target := Vector3.INF
 var timer := -1.0
 var clock := 0.0
+var elapsed := 0.0
 var group := ""
 var civ: Civilian
 var courier: Node3D
@@ -30,6 +32,7 @@ var wave := 0
 const TRIAL_TARGET := 75.0
 
 func start(from_step := 0) -> void:
+	started_at = from_step
 	level.runner = self
 	level.player.died.connect(func(): _fail("Moshe has fallen"))
 	marker = Node3D.new()
@@ -234,6 +237,20 @@ func _fail(reason: String) -> void:
 	fail_reason = reason
 	finished.emit(false)
 
+## S, A, B or C from speed, injuries and the longest chain.
+func rank() -> String:
+	var p := level.player
+	var par: float = [200.0, 210.0, 240.0][index]
+	var score := 0.0
+	score += clampf(2.0 - elapsed / par, 0.0, 1.0) * 40.0
+	score += clampf(1.0 - p.hurt_total / 150.0, 0.0, 1.0) * 40.0
+	score += clampf(p.best_chain / 10.0, 0.0, 1.0) * 20.0
+	return "S" if score >= 85.0 else ("A" if score >= 68.0 else ("B" if score >= 45.0 else "C"))
+
+func results() -> String:
+	return "Grade %s  -  %d:%02d, best chain %d, damage taken %d" % [
+		rank(), int(elapsed) / 60, int(elapsed) % 60, level.player.best_chain, roundi(level.player.hurt_total)]
+
 func _win() -> void:
 	over = true
 	finished.emit(true)
@@ -255,8 +272,12 @@ func _process(delta: float) -> void:
 	if over or level.player == null:
 		return
 	var p := level.player
-	if marker.visible:
+	if mode == "mission" and not outro:
+		elapsed += delta
+	if target != Vector3.INF:
 		marker.rotate_y(delta * 3.0)
+		# Out of the way once a fight is joined; the radar still shows it.
+		marker.visible = not (obj.get("type", "") in ["defeat", "boss"] and p.global_position.distance_to(target) < 16.0)
 	if outro:
 		if dialogue.is_empty():
 			_win()

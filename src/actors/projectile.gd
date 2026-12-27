@@ -9,6 +9,7 @@ var life := 2.0
 var level: Level
 
 func _ready() -> void:
+	add_to_group("shot" if friendly else "foe_shot")
 	if not friendly:
 		MeshKit.inst(MeshKit.box(Vector3.ONE * 0.22), Mats.color(Color(1.0, 0.45, 0.15), 0.9), Vector3.ZERO, self)
 		return
@@ -19,6 +20,8 @@ func _ready() -> void:
 		leaf.rotation = Vector3(PI * 0.5, k * TAU / 3.0, 0)
 
 func _physics_process(delta: float) -> void:
+	if not friendly:
+		delta *= level.foe_time()
 	life -= delta
 	var next := global_position + velocity * delta
 	var q := PhysicsRayQueryParameters3D.create(global_position, next, 1)

@@ -20,8 +20,8 @@ const DARK := Rect2(0.945, 0.91, 0.04, 0.08)
 
 ## What each outfit wears over the body.
 const GEAR := {
-	"suit": ["hemp", "hair", "bracers", "sash"], "unmasked": ["hemp", "hair", "bracers", "sash"],
-	"suit_classic": ["hemp", "hood", "bracers", "sash"], "suit_emerald": ["hemp", "hair", "bracers", "pauldrons", "sash"],
+	"suit": ["hemp", "bracers", "sash"], "unmasked": ["hemp", "bracers", "sash"],
+	"suit_classic": ["hemp", "hood", "bracers", "sash"], "suit_emerald": ["hemp", "bracers", "pauldrons", "sash"],
 	"suit_pleiadian": ["hemp", "helm", "bracers", "pauldrons"], "suit_kemetic": ["hemp", "nemes", "bracers", "collar", "sash"],
 	"suit_obsidian": ["hemp", "hood", "bracers", "pauldrons"],
 	"civ_coat": ["tails", "hair"], "civ_red": ["longhair"],

@@ -51,7 +51,7 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
 	await frames(5)
-	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_traversal, test_missions, test_boss, test_challenges, test_saves]:
+	for t in [test_models, test_movement, test_walls, test_camera, test_swing, test_streets, test_combat, test_moves, test_traversal, test_missions, test_boss, test_challenges, test_saves]:
 		print("== ", t.get_method())
 		await t.call()
 	print("\n%d checks, %d failures" % [checks, fails])
@@ -419,6 +419,59 @@ func test_traversal() -> void:
 	var wall := P().ray(at + Vector3(0, 1, 0), at + Vector3(-1.5, 1, 0))
 	ok(clear and not wall.is_empty(), "the window cleaner is in the open, against a wall")
 
+func test_moves() -> void:
+	# Rope dash.
+	await arena()
+	var e := dummy("thug", Vector3(0, 0, -12))
+	e.set_physics_process(false)
+	e.hp = 999.0
+	P().lock_target = e
+	await tap("zip")
+	await frames(45)
+	ok(P().stats.has("dash") and e.hp < 999.0, "rope dash reaches a locked foe and kicks")
+	# Seven Leaves.
+	await arena()
+	var foes := [dummy("thug", Vector3(0, 0, -5)), dummy("brute", Vector3(5, 0, 0)), dummy("thug", Vector3(-4, 0, 3))]
+	P().bloom = 60.0
+	ok(not P().seven_leaves(), "Seven Leaves needs a full charge")
+	P().bloom = 100.0
+	await tap("special")
+	await frames(3)
+	ok(foes.all(func(f): return f.is_bound()) and P().bloom < 30.0, "Seven Leaves ties up everyone near")
+	# Chain.
+	await arena()
+	e = dummy("thug")
+	e.hp = 999.0
+	for i in 3:
+		await tap("light")
+		await frames(14)
+	ok(P().chain >= 3 and P().best_chain >= 3 and P().bloom > 0.0, "a chain of %d hits builds the charge" % P().chain)
+	P().invuln = 0.0
+	P().damage(5, P().global_position + Vector3.FORWARD)
+	ok(P().chain == 0, "being hit breaks the chain")
+	# Perfect dodge.
+	await arena()
+	e = dummy("thug")
+	e.facing = Vector3(0, 0, 1)
+	e.alert()
+	e.cooldown = 0.0
+	for i in 200:
+		await get_tree().physics_frame
+		if e.state == Enemy.E.WINDUP and e.timer < 0.25:
+			break
+	var full := P().hp
+	await tap("dodge")
+	ok(P().stats.has("perfect") and main.level.focus_t > 0.5 and P().hp == full, "a late dodge slows time")
+	await frames(120)
+	ok(main.level.focus_t == 0.0, "and time returns")
+	# Drops.
+	await arena()
+	var before := get_tree().get_nodes_in_group("pickup").size()
+	for i in 3:
+		dummy("thug", Vector3(i * 2 - 2, 0, -6)).die()
+	await frames(3)
+	ok(get_tree().get_nodes_in_group("pickup").size() == before + 1, "every third foe leaves a bud")
+
 func test_missions() -> void:
 	Game.new_progress()
 	for m in Missions.BUILT:
@@ -457,6 +510,7 @@ func test_missions() -> void:
 			if main.menu.visible:
 				break
 		ok(Game.progress.completed >= m + 1, "mission %d is recorded" % (m + 1))
+		ok(str(Game.progress.ranks.get(str(m), "")) in ["S", "A", "B", "C"], "mission %d is graded %s" % [m + 1, Game.progress.ranks.get(str(m), "?")])
 	for m in Missions.BUILT:
 		var count: int = Missions.get_mission(m).objectives.size()
 		var bad := []

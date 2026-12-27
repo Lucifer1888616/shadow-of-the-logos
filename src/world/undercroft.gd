@@ -75,6 +75,7 @@ func fell(p: Player) -> void:
 	p.damage(12.0, p.global_position, true)
 	p.toast("The dark below. Swing across.")
 
-func _physics_process(_d: float) -> void:
+func _physics_process(delta: float) -> void:
+	super(delta)
 	if player and player.state == Player.S.GROUND and player.global_position.z < -19.0:
 		safe = Vector3(0, 9.1, -21)

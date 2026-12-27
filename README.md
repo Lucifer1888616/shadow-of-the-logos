@@ -25,12 +25,18 @@ press F5. No ready-made builds are published here. To make your own, see
 | Zip to what you aim at | F | left trigger |
 | Punch / heavy (air: dive kick / slam) | left / right mouse, J / K | X / Y |
 | Uppercut (launches) | two punches, then heavy | X X Y |
+| Rope dash-kick | zip while aiming at or locked on a foe | left trigger |
+| Seven Leaves (when charged) | V | D-pad left |
 | Dodge, counter, let go of a wall | Q | B |
 | Run, wall run | Shift | left stick click |
 | Bind (shot) / pull (yank) | R / T | RB / LB |
 | Barrier | G | D-pad down |
 | Takedown, suspend, finisher, next line | C | D-pad up |
 | Lock on / pause | Tab / Esc | right stick click / Start |
+
+Dodging at the last moment slows time. Landing hits and dodging well charge
+Seven Leaves. Every third foe down drops a healing bud. Finishing a mission in
+one run earns a grade (S, A, B or C).
 
 To climb, jump at a wall while pushing into it. Every action can be rebound.
 

@@ -21,6 +21,7 @@ and that the sacred herb be central. None of this is in the books or in the
 Min-Hapi theology document: the herb as her sacrament, its seven leaflets as her
 seven arms, the First Seed (which replaces the relic), Black Resin and the
 rewritten missions are new. The Noetic Filament now takes the form of the rope.
+He wears a skull balaclava and shaves his head.
 The herb is kept conditioned, not a new absolute, to stay within the framework.
 
 ## New, not found in the books

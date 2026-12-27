@@ -53,6 +53,7 @@ const ACTIONS := {
 	"barrier": [[KEY_G], [], [JOY_BUTTON_DPAD_DOWN], []],
 	"interact": [[KEY_C], [], [JOY_BUTTON_DPAD_UP], []],
 	"lock": [[KEY_TAB], [], [JOY_BUTTON_RIGHT_STICK], []],
+	"special": [[KEY_V], [], [JOY_BUTTON_DPAD_LEFT], []],
 	"pause": [[KEY_ESCAPE], [], [JOY_BUTTON_START], []],
 }
 
@@ -133,7 +134,7 @@ func new_progress(difficulty := 1) -> void:
 	progress = {
 		"version": SAVE_VERSION, "difficulty": difficulty, "completed": 0, "costume": "suit",
 		"scrolls": [], "mission": 0, "checkpoint": 0, "best_trial": 0.0, "trial_beaten": false,
-		"arena_best": 0, "ng_plus": false,
+		"arena_best": 0, "ng_plus": false, "ranks": {},
 	}
 
 func slot_path(i: int) -> String:

@@ -190,6 +190,14 @@ func _finished(success: bool) -> void:
 			Callable(), "Time %0.1f s. Best %0.1f s. Target %d s." % [t, pr.best_trial, Runner.TRIAL_TARGET])
 		return
 	pr.completed = maxi(pr.completed, last_index + 1)
+	# A grade covers one unbroken run from the start of the mission.
+	var graded := runner.started_at == 0
+	var grade := runner.rank()
+	var order := "CBAS"
+	if graded and order.find(grade) > order.find(str(pr.ranks.get(str(last_index), ""))) :
+		pr.ranks[str(last_index)] = grade
+	elif graded and not pr.ranks.has(str(last_index)):
+		pr.ranks[str(last_index)] = grade
 	pr.mission = mini(last_index + 1, Missions.BUILT - 1)
 	pr.checkpoint = 0
 	Game.save_game()
@@ -197,7 +205,8 @@ func _finished(success: bool) -> void:
 	if last_index + 1 < Missions.BUILT:
 		items.append(["Next mission", func(): play("mission", last_index + 1)])
 	items.append(["Quit to title", title_menu])
-	menu.open("MISSION COMPLETE", items, Callable(), Missions.TITLES[last_index] + " - progress saved.")
+	menu.open("MISSION COMPLETE", items, Callable(), "%s - saved.\n%s" % [Missions.TITLES[last_index],
+		runner.results() if graded else "Play it through from the start to earn a grade."])
 
 # --- menus --------------------------------------------------------------------
 
@@ -252,7 +261,8 @@ func mission_menu() -> void:
 		if i >= Missions.BUILT:
 			items.append([label + "  -", Callable(), "Not yet built."])
 		elif i <= Game.progress.completed:
-			items.append([label, func(): play("mission", i)])
+			var best: String = str(Game.progress.ranks.get(str(i), ""))
+			items.append([label + ("   [%s]" % best if best != "" else ""), func(): play("mission", i)])
 		else:
 			items.append([label + "  (locked)", Callable(), "Finish the mission before it."])
 	if Game.progress.completed >= Missions.BUILT:
@@ -349,10 +359,10 @@ func controls_menu(back: Callable) -> void:
 	var help := {
 		"move_forward": "Move. On a wall, climb.", "jump": "Jump. On a wall, leap off; holding Up, burst upward.",
 		"light": "Punch combo. In the air, dive kick.", "heavy": "Kick. After two punches, uppercut. In the air, slam. Throws a bound foe.",
-		"dodge": "Dodge; during a warning it opens a counter. Lets go of walls.", "sprint": "Run. On walls, wall run.",
-		"swing": "Hold in the air to swing on your rope. Jump reels in.", "zip": "Pull yourself to what you aim at.",
+		"dodge": "Dodge; at the last moment it slows time. Lets go of walls.", "sprint": "Run. On walls, wall run.",
+		"swing": "Hold in the air to swing on your rope. Jump reels in.", "zip": "Pull yourself to what you aim at. On a foe, a flying rope kick.",
 		"shot": "Bind an enemy or strike machinery.", "yank": "Pull enemies or distant objects.",
-		"barrier": "A woven hemp barrier.", "interact": "Takedown, suspend, finisher, next line.", "lock": "Lock on.",
+		"barrier": "A woven hemp barrier.", "interact": "Takedown, suspend, finisher, next line.", "lock": "Lock on.", "special": "Seven Leaves: when the charge is full, tie up everyone nearby.",
 	}
 	var items := []
 	for a in Game.ACTIONS:

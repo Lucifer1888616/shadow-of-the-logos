@@ -87,6 +87,7 @@ func _physics_process(delta: float) -> void:
 		shield.visible = false
 		super(delta)
 		return
+	delta *= level.foe_time()
 	var rel := p.global_position - global_position
 	var flat := rel.slide(Vector3.UP)
 	var move := Vector3.ZERO
@@ -177,8 +178,8 @@ func _physics_process(delta: float) -> void:
 	velocity.x = lerpf(velocity.x, move.x * spec.speed * spd_mult, minf(1.0, delta * 8.0))
 	velocity.z = lerpf(velocity.z, move.z * spec.speed * spd_mult, minf(1.0, delta * 8.0))
 	velocity.y -= 22.0 * delta
-	move_and_slide()
-	model.play(anim)
+	_slide()
+	model.play(anim, level.foe_time())
 	model.rotation.y = atan2(-facing.x, -facing.z)
 
 func _rest(t: float) -> void:

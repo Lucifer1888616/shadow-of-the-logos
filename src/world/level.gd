@@ -20,6 +20,9 @@ var roofs: Array[Vector3] = []
 var lights: Array = []
 
 var player: Player
+## While positive, foes move at a third of their speed (a last-moment dodge).
+var focus_t := 0.0
+var defeats := 0
 var runner: Node
 var rng := RandomNumberGenerator.new()
 
@@ -31,6 +34,20 @@ var _finished := false
 
 func build() -> void:
 	pass
+
+func foe_time() -> float:
+	return 0.3 if focus_t > 0.0 else 1.0
+
+func _physics_process(delta: float) -> void:
+	focus_t = maxf(0.0, focus_t - delta)
+
+## Every third foe down leaves a healing bud behind.
+func defeated(at: Vector3) -> void:
+	defeats += 1
+	if player:
+		player.gain(8.0)
+		if defeats % 3 == 0:
+			health(at + Vector3(0, -0.2, 0))
 
 ## Called when the player drops below kill_y.
 func fell(p: Player) -> void:

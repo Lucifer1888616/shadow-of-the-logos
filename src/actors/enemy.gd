@@ -99,6 +99,8 @@ func _can_step(dir: Vector3) -> bool:
 func _physics_process(delta: float) -> void:
 	if level.player == null:
 		return
+	var k := level.foe_time()
+	delta *= k
 	cooldown = maxf(0.0, cooldown - delta)
 	var p := level.player
 	var rel := p.global_position - global_position
@@ -197,7 +199,7 @@ func _physics_process(delta: float) -> void:
 		strand.draw(global_position + Vector3(0.45, -0.1, 0), global_position + Vector3(-0.45, 0.25, 0), -0.3)
 	_move(move, delta)
 	if model:
-		model.play(anim)
+		model.play(anim, level.foe_time())
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 12.0))
 	else:
 		drone_body.rotation.y = atan2(-facing.x, -facing.z)
@@ -236,7 +238,14 @@ func _move(move: Vector3, delta: float) -> void:
 			velocity.x = lerpf(velocity.x, want.x, minf(1.0, delta * grip))
 			velocity.z = lerpf(velocity.z, want.z, minf(1.0, delta * grip))
 			velocity.y -= 22.0 * delta
+	_slide()
+
+## Moves at the pace of the level's focus time.
+func _slide() -> void:
+	var k := level.foe_time()
+	velocity *= k
 	move_and_slide()
+	velocity /= k
 
 func _do_attack() -> void:
 	var p := level.player
@@ -368,6 +377,8 @@ func die() -> void:
 
 ## Removes the enemy from the counts objectives look at.
 func _defeated() -> void:
+	if level and is_in_group("enemy"):
+		level.defeated(global_position)
 	for g in get_groups():
 		if not str(g).begins_with("_"):
 			remove_from_group(g)

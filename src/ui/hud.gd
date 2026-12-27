@@ -2,6 +2,23 @@ class_name Hud
 extends Control
 ## Meters, objective, danger sense, prompts and subtitles.
 
+## Foes and the objective around Moshe; the top is where the camera looks.
+func _radar(at: Vector2, r: float) -> void:
+	var foes := get_tree().get_nodes_in_group("enemy")
+	if foes.is_empty() and runner.target == Vector3.INF:
+		return
+	draw_circle(at, r, Color(0.02, 0.05, 0.03, 0.7))
+	draw_arc(at, r, 0, TAU, 20, Menu.EMERALD, 1.0)
+	var spot := func(p: Vector3, col: Color, size: float):
+		var rel := p - player.global_position
+		var v := Vector2(rel.x, rel.z).rotated(player.rig.yaw) * (r / 24.0)
+		draw_rect(Rect2(at + v.limit_length(r - 2) - Vector2(size, size) * 0.5, Vector2(size, size)), col)
+	for n in foes:
+		spot.call((n as Node3D).global_position, Color(1.0, 0.3, 0.2), 3.0)
+	if runner.target != Vector3.INF:
+		spot.call(runner.target, Menu.GOLD, 4.0)
+	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -4), at + Vector2(3, 3), at + Vector2(-3, 3)]), Color.WHITE)
+
 ## Held here: a texture loaded only inside _draw is freed before it is rendered.
 const EMBLEM := preload("res://assets/tex/emblem.png")
 
@@ -50,6 +67,25 @@ func _draw() -> void:
 	_bar(Vector2(48, 14), 120, hp, Menu.EMERALD if hp > 0.3 else Color(0.85, 0.2, 0.15))
 	if player.has_filament:
 		_bar(Vector2(48, 30), 96, player.energy / 100.0, Menu.SILVER)
+	if player.has_filament:
+		# The Seven Leaves charge: one pip per leaf.
+		var full := player.bloom >= 100.0
+		for i in 7:
+			var on := player.bloom >= (i + 1) * 100.0 / 7.0
+			var col := Color(0.5, 1.0, 0.3) if on else Color(0.12, 0.16, 0.12)
+			if full and int(Time.get_ticks_msec() / 160) % 2 == 0:
+				col = Menu.GOLD
+			var c := Vector2(152 + i * 10, 33)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -5), c + Vector2(4, 0), c + Vector2(0, 5), c + Vector2(-4, 0)]), col)
+		if full:
+			_text(Vector2(148, 52), "[%s] SEVEN LEAVES" % Game.binding_name("special"), 10, Menu.GOLD)
+	if player.chain >= 2:
+		_text(Vector2(w - 120, 112), "%d HITS" % player.chain, 18, Menu.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 108)
+		draw_rect(Rect2(w - 72, 116, 60 * player.chain_t / 3.0, 2), Menu.GOLD)
+	_radar(Vector2(w - 38, 56), 26.0)
+	if player.level.focus_t > 0.0:
+		# A green wash while time runs slow.
+		draw_rect(Rect2(0, 0, w, 384), Color(0.2, 0.9, 0.3, 0.12 * minf(1.0, player.level.focus_t)))
 	_text(Vector2(w - 110, 20), "SCROLLS %d/%d" % [Game.progress.scrolls.size(), Lore.SCROLLS.size()], 11, Menu.GOLD)
 	var line := runner.current_line()
 	var obj := runner.objective_text()
@@ -64,7 +100,7 @@ func _draw() -> void:
 		_bar(Vector2(w * 0.5 - 90, 36), 180, runner.boss.hp / runner.boss.max_hp, Color(0.9, 0.45, 0.1))
 	# Markers, lock-on and danger, projected from the world.
 	var cam := player.rig.cam
-	if runner.target != Vector3.INF:
+	if runner.target != Vector3.INF and runner.marker.visible:
 		var t := runner.target + Vector3(0, 1.5, 0)
 		var d := player.global_position.distance_to(t)
 		var sp := cam.unproject_position(t) / s
@@ -75,6 +111,22 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([sp + dir * 9, sp + dir.orthogonal() * 6, sp - dir.orthogonal() * 6]), Menu.GOLD)
 		else:
 			_text(sp + Vector2(-20, -14), "%dm" % d, 10, Menu.GOLD, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	if player.reticle != Vector3.INF and not cam.is_position_behind(player.reticle):
+		var sp := cam.unproject_position(player.reticle) / s
+		var col := Color(1.0, 0.55, 0.2) if player.dash_target() else Color(0.6, 1.0, 0.4, 0.75)
+		draw_arc(sp, 5.0, 0, TAU, 4, col, 1.0)
+		draw_rect(Rect2(sp - Vector2(1, 1), Vector2(2, 2)), col)
+	# Attacks being readied out of sight.
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Enemy
+		if e.state != Enemy.E.WINDUP:
+			continue
+		var sp := cam.unproject_position(e.global_position) / s
+		if cam.is_position_behind(e.global_position) or not Rect2(0, 0, w, 384).has_point(sp):
+			var rel := cam.global_transform.basis.inverse() * (e.global_position - cam.global_position)
+			var dir := Vector2(rel.x, rel.z if rel.z > 0 else -rel.y).normalized()
+			var at := Vector2(w * 0.5, 192) + dir * Vector2(w * 0.5 - 40, 150)
+			draw_colored_polygon(PackedVector2Array([at + dir * 14, at + dir.orthogonal() * 9, at - dir.orthogonal() * 9]), Color(1.0, 0.25, 0.15))
 	var lock := player.lock_target
 	if is_instance_valid(lock) and not cam.is_position_behind(lock.global_position):
 		var sp := cam.unproject_position(lock.global_position) / s

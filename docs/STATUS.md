@@ -9,6 +9,9 @@
 - Missions 1-3 reach their ending and every checkpoint loads safely.
 - Iron Jackal's three phases.
 - Time trial, arena, saving, loading, key rebinding.
+- Rope dash-kick, Seven Leaves, hit chain, slow time on a late dodge, healing
+  drops, mission grades. The radar, zip marker and off-screen warnings were
+  checked by eye only. Grade thresholds and charge rates are untuned guesses.
 - Pedestrians walk, cars drive and brake for Moshe, the uppercut launches and
   the launched enemy gets up.
 - Held and tapped jumps, early jump presses, landing rolls, smooth ledge climbs,

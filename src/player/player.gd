@@ -65,6 +65,15 @@ var mantle_from := Vector3.ZERO
 var mantle_to := Vector3.ZERO
 var turn_lean := 0.0
 var swing_phase := 0.0
+## Hit chain, the Seven Leaves charge and mission statistics.
+var chain := 0
+var chain_t := 0.0
+var best_chain := 0
+var bloom := 0.0
+var hurt_total := 0.0
+var zip_foe: Enemy
+var reticle := Vector3.INF
+var _reticle_t := 0.0
 ## False until the relic is touched in mission 1.
 var has_filament := true
 var strand_t := 0.0
@@ -156,6 +165,13 @@ func _physics_process(delta: float) -> void:
 	roll_t = maxf(0.0, roll_t - delta)
 	flip_t = maxf(0.0, flip_t - delta)
 	attach_t += delta
+	chain_t = maxf(0.0, chain_t - delta)
+	if chain_t <= 0.0:
+		chain = 0
+	_reticle_t -= delta
+	if _reticle_t <= 0.0:
+		_reticle_t = 0.1
+		_aim_reticle()
 	if combo_t <= 0.0:
 		combo = 0
 	energy = minf(100.0, energy + delta * (16.0 if state in [S.GROUND, S.WALL, S.CEILING] else 7.0))
@@ -199,7 +215,13 @@ func _common_actions() -> void:
 	if pressed("yank"):
 		yank()
 	if pressed("zip"):
-		start_zip()
+		var foe := dash_target()
+		if foe:
+			rope_dash(foe)
+		else:
+			start_zip()
+	if pressed("special"):
+		seven_leaves()
 	if pressed("barrier") and has_filament and energy >= 35.0 and barrier_t <= 0.0:
 		energy -= 35.0
 		barrier_t = 3.0
@@ -506,6 +528,130 @@ func _ceiling(delta: float) -> void:
 
 # --- swinging -------------------------------------------------------------------
 
+## Marks what a zip would catch.
+func _aim_reticle() -> void:
+	reticle = Vector3.INF
+	if not has_filament or energy < 10.0 or rig == null or state == S.DEAD:
+		return
+	var foe := dash_target()
+	if foe:
+		reticle = foe.global_position + Vector3(0, 0.4, 0)
+		return
+	var hit := aim_hit()
+	if hit and hit.position.distance_to(global_position) > 4.0:
+		reticle = hit.position
+
+## The locked foe, or one squarely under the camera's aim.
+func dash_target() -> Enemy:
+	if is_instance_valid(lock_target) and not lock_target.is_dead():
+		return lock_target if lock_target.global_position.distance_to(global_position) > 3.0 else null
+	var best: Enemy = null
+	var best_dot := 0.975
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Enemy
+		if e.is_dead():
+			continue
+		var rel := e.global_position - rig.cam.global_position
+		var d := e.global_position.distance_to(global_position)
+		var dot := rel.normalized().dot(rig.aim_dir())
+		if dot > best_dot and d > 3.5 and d < 24.0 and ray(global_position, e.global_position).is_empty():
+			best = e
+			best_dot = dot
+	return best
+
+## Reels Ganja Man into a foe, boot first.
+func rope_dash(foe: Enemy) -> bool:
+	if not has_filament or energy < 12.0:
+		return false
+	energy -= 12.0
+	zip_foe = foe
+	zip_to = foe.global_position
+	zip_normal = Vector3.UP
+	zip_time = 0.0
+	state = S.ZIP
+	invuln = maxf(invuln, 0.5)
+	Sfx.play("web", 1.4)
+	note("dash")
+	return true
+
+func _dash(delta: float) -> void:
+	zip_time += delta
+	if not is_instance_valid(zip_foe) or zip_foe.is_dead() or zip_time > 1.2:
+		zip_foe = null
+		state = S.AIR
+		return
+	zip_to = zip_foe.global_position
+	var to := zip_to - global_position
+	facing = to.slide(Vector3.UP).normalized()
+	velocity = to.normalized() * minf(34.0, 18.0 + zip_time * 90.0)
+	move_and_slide()
+	if to.length() < 1.6 + zip_foe.girth:
+		zip_foe.hit(22.0, facing * 9.0, true)
+		zip_foe = null
+		_scored()
+		model.freeze_t = 0.1
+		rig.shake = 0.7
+		Sfx.play("heavy")
+		velocity = -facing * 4.0 + Vector3(0, 8.0, 0)
+		flip_t = 0.55
+		state = S.AIR
+
+## Fills the Seven Leaves charge.
+func gain(amount: float) -> void:
+	bloom = minf(100.0, bloom + amount)
+
+func _scored(hits := 1) -> void:
+	chain += hits
+	chain_t = 3.0
+	best_chain = maxi(best_chain, chain)
+	gain(5.0 * hits + minf(chain, 10) * 0.4)
+
+## The goddess's seven arms: rope bursts out and ties everyone close by.
+func seven_leaves() -> bool:
+	if not has_filament or bloom < 100.0 or state in [S.HURT, S.DEAD, S.MANTLE]:
+		return false
+	bloom = 0.0
+	invuln = 1.2
+	var centre := global_position
+	for i in 7:
+		var dir := Vector3(sin(i * TAU / 7.0), 0.15, cos(i * TAU / 7.0))
+		var arm := Fx.Strand.new()
+		level.add_child(arm)
+		arm.draw(centre, centre + dir * 9.0, -0.6)
+		get_tree().create_timer(0.6, false).timeout.connect(arm.queue_free)
+	Fx.burst(level, centre, Color(0.45, 0.95, 0.25), 45, 11.0, 0.07, 0.7, 1.0)
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Enemy
+		if not e.is_dead() and e.global_position.distance_to(centre) < 11.0:
+			e.hit(18.0, (e.global_position - centre).slide(Vector3.UP).normalized() * 3.0, false)
+			e.bind()
+	for n in get_tree().get_nodes_in_group("foe_shot"):
+		n.queue_free()
+	rig.shake = 1.0
+	Sfx.play("boom", 1.3)
+	Sfx.play("alien", 0.8)
+	toast("SEVEN LEAVES")
+	note("special")
+	if state in [S.GROUND, S.ACT]:
+		_begin("cast", 0.4, 9.0)
+	return true
+
+## True when a blow or shot is about to land.
+func in_peril() -> bool:
+	for n in get_tree().get_nodes_in_group("enemy"):
+		var e := n as Enemy
+		var d := e.global_position.distance_to(global_position)
+		if e.state == Enemy.E.WINDUP and e.timer < 0.32 and d < float(e.spec.range) + 1.5:
+			return true
+		if e is Jackal and (e as Jackal).mode in ["charge", "swipe_up"] and d < 5.0:
+			return true
+	for n in get_tree().get_nodes_in_group("foe_shot"):
+		var b := n as Projectile
+		var rel := global_position - b.global_position
+		if rel.length() < 5.0 and b.velocity.normalized().dot(rel.normalized()) > 0.9:
+			return true
+	return false
+
 ## Looks for something real to attach to, ahead and above.
 func find_anchor() -> Variant:
 	var f := wish()
@@ -643,6 +789,7 @@ func start_zip(point: Variant = null, n := Vector3.UP) -> bool:
 			return false
 		point = hit.position
 		n = hit.normal
+	zip_foe = null
 	zip_to = point
 	zip_normal = n
 	energy -= 10.0
@@ -653,6 +800,9 @@ func start_zip(point: Variant = null, n := Vector3.UP) -> bool:
 	return true
 
 func _zip(delta: float) -> void:
+	if zip_foe:
+		_dash(delta)
+		return
 	zip_time += delta
 	var goal := zip_to + zip_normal * (RADIUS + 0.1 if absf(zip_normal.y) < 0.5 else HALF + 0.05)
 	var to := goal - global_position
@@ -884,7 +1034,9 @@ func strike(reach: float, min_dot: float, dmg: float, knock: float, heavy: bool)
 			continue
 		if rel.slide(Vector3.UP).normalized().dot(facing) < min_dot:
 			continue
-		e.hit(dmg, facing * knock, heavy)
+		# A long chain of blows lands harder.
+		e.hit(dmg * (1.0 + minf(chain, 20) * 0.015), facing * knock, heavy)
+		_scored()
 		any = true
 		note("hit")
 	for n in get_tree().get_nodes_in_group("breakable"):
@@ -914,8 +1066,16 @@ func start_dodge() -> void:
 	act_t = 0.0
 	velocity = d * 15.0 + Vector3(0, 0.0 if is_on_floor() else 3.0, 0)
 	invuln = maxf(invuln, 0.4)
+	# Leave it to the last moment and time itself seems to slow.
+	if in_peril():
+		level.focus_t = 1.4
+		counter_t = 1.6
+		gain(20.0)
+		toast("PERFECT DODGE")
+		note("perfect")
+		Sfx.play("alien", 1.5)
 	# Dodging while the warning sounds opens a counter.
-	if danger > 0.0:
+	elif danger > 0.0:
 		counter_t = 1.2
 		toast("COUNTER!")
 	Sfx.play("whoosh", 1.3)
@@ -981,7 +1141,10 @@ func damage(amount: float, from: Vector3, forced := false) -> void:
 	if barrier_t > 0.0 and not forced:
 		Sfx.play("web", 0.5)
 		return
-	hp -= amount * (1.0 if forced else Game.damage_scale())
+	var taken := amount * (1.0 if forced else Game.damage_scale())
+	hp -= taken
+	hurt_total += minf(taken, 100.0)
+	chain = 0
 	invuln = 0.7
 	Sfx.play("hurt")
 	rig.shake = 0.8
